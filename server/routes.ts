@@ -78,7 +78,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ==================== Vendors ====================
   
   app.get("/api/vendor/me", async (req, res) => {
-    const user = getUser(req);
+    const user = await getUser(req);
     if (!user) {
       return res.status(401).json({ error: "Not authenticated" });
     }
@@ -96,7 +96,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.get("/api/vendors", async (req, res) => {
-    if (!requireRole(req, ["CONTROL_TOWER", "ADMIN"])) {
+    if (!(await requireRole(req, ["CONTROL_TOWER", "ADMIN"]))) {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
@@ -122,7 +122,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post("/api/vendors", async (req, res) => {
-    if (!requireRole(req, ["CONTROL_TOWER", "ADMIN"])) {
+    if (!(await requireRole(req, ["CONTROL_TOWER", "ADMIN"]))) {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
@@ -139,7 +139,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.patch("/api/vendors/:id", async (req, res) => {
-    if (!requireRole(req, ["CONTROL_TOWER", "ADMIN"])) {
+    if (!(await requireRole(req, ["CONTROL_TOWER", "ADMIN"]))) {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
@@ -164,7 +164,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ==================== Lots ====================
   
   app.get("/api/lots", async (req, res) => {
-    const user = getUser(req);
+    const user = await getUser(req);
     if (!user) {
       return res.status(401).json({ error: "Not authenticated" });
     }
@@ -187,7 +187,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.get("/api/lots/all", async (req, res) => {
-    if (!requireRole(req, ["CONTROL_TOWER", "ADMIN", "HUB_OPERATOR", "QA_STAFF"])) {
+    if (!(await requireRole(req, ["CONTROL_TOWER", "ADMIN", "HUB_OPERATOR", "QA_STAFF"]))) {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
@@ -201,7 +201,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.get("/api/lots/recent", async (req, res) => {
-    const user = getUser(req);
+    const user = await getUser(req);
     if (!user) {
       return res.status(401).json({ error: "Not authenticated" });
     }
@@ -228,7 +228,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.get("/api/lots/:id", async (req, res) => {
-    const user = getUser(req);
+    const user = await getUser(req);
     if (!user) {
       return res.status(401).json({ error: "Not authenticated" });
     }
@@ -256,7 +256,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post("/api/lots", async (req, res) => {
-    const user = getUser(req);
+    const user = await getUser(req);
     if (!user || user.role !== "VENDOR") {
       return res.status(403).json({ error: "Only vendors can create lots" });
     }
@@ -282,7 +282,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.patch("/api/lots/:id", async (req, res) => {
-    const user = getUser(req);
+    const user = await getUser(req);
     if (!user) {
       return res.status(401).json({ error: "Not authenticated" });
     }
@@ -315,7 +315,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.get("/api/lots/:id/grade", async (req, res) => {
-    const user = getUser(req);
+    const user = await getUser(req);
     if (!user) {
       return res.status(401).json({ error: "Not authenticated" });
     }
@@ -349,7 +349,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.get("/api/lots/:id/coq", async (req, res) => {
-    const user = getUser(req);
+    const user = await getUser(req);
     if (!user) {
       return res.status(401).json({ error: "Not authenticated" });
     }
@@ -385,7 +385,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ==================== Quality Testing ====================
   
   app.get("/api/qa/pending", async (req, res) => {
-    if (!requireRole(req, ["QA_STAFF", "HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"])) {
+    if (!(await requireRole(req, ["QA_STAFF", "HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"]))) {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
@@ -398,7 +398,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.get("/api/qa/tests", async (req, res) => {
-    if (!requireRole(req, ["QA_STAFF", "HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"])) {
+    if (!(await requireRole(req, ["QA_STAFF", "HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"]))) {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
@@ -411,7 +411,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post("/api/qa/tests", async (req, res) => {
-    if (!requireRole(req, ["QA_STAFF", "HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"])) {
+    if (!(await requireRole(req, ["QA_STAFF", "HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"]))) {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
@@ -428,7 +428,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post("/api/grades", async (req, res) => {
-    if (!requireRole(req, ["QA_STAFF", "HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"])) {
+    if (!(await requireRole(req, ["QA_STAFF", "HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"]))) {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
@@ -447,7 +447,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ==================== Gate Operations ====================
   
   app.get("/api/gate/pending", async (req, res) => {
-    if (!requireRole(req, ["HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"])) {
+    if (!(await requireRole(req, ["HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"]))) {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
@@ -462,7 +462,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ==================== Inventory ====================
   
   app.get("/api/bins", async (req, res) => {
-    if (!requireRole(req, ["HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"])) {
+    if (!(await requireRole(req, ["HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"]))) {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
@@ -479,7 +479,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post("/api/bins", async (req, res) => {
-    if (!requireRole(req, ["HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"])) {
+    if (!(await requireRole(req, ["HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"]))) {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
@@ -496,7 +496,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.patch("/api/bins/:id", async (req, res) => {
-    if (!requireRole(req, ["HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"])) {
+    if (!(await requireRole(req, ["HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"]))) {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
@@ -521,7 +521,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ==================== Routes ====================
   
   app.get("/api/routes", async (req, res) => {
-    if (!requireRole(req, ["CONTROL_TOWER", "ADMIN"])) {
+    if (!(await requireRole(req, ["CONTROL_TOWER", "ADMIN"]))) {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
@@ -535,7 +535,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post("/api/routes", async (req, res) => {
-    if (!requireRole(req, ["CONTROL_TOWER", "ADMIN"])) {
+    if (!(await requireRole(req, ["CONTROL_TOWER", "ADMIN"]))) {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
@@ -552,7 +552,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.patch("/api/routes/:id", async (req, res) => {
-    if (!requireRole(req, ["CONTROL_TOWER", "ADMIN"])) {
+    if (!(await requireRole(req, ["CONTROL_TOWER", "ADMIN"]))) {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
@@ -577,7 +577,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ==================== Contracts ====================
   
   app.get("/api/contracts", async (req, res) => {
-    const user = getUser(req);
+    const user = await getUser(req);
     if (!user) {
       return res.status(401).json({ error: "Not authenticated" });
     }
@@ -599,7 +599,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post("/api/contracts", async (req, res) => {
-    if (!requireRole(req, ["CONTROL_TOWER", "ADMIN"])) {
+    if (!(await requireRole(req, ["CONTROL_TOWER", "ADMIN"]))) {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
@@ -618,7 +618,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ==================== Invoices ====================
   
   app.get("/api/invoices", async (req, res) => {
-    const user = getUser(req);
+    const user = await getUser(req);
     if (!user) {
       return res.status(401).json({ error: "Not authenticated" });
     }
@@ -640,7 +640,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post("/api/invoices", async (req, res) => {
-    if (!requireRole(req, ["CONTROL_TOWER", "ADMIN"])) {
+    if (!(await requireRole(req, ["CONTROL_TOWER", "ADMIN"]))) {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
@@ -659,7 +659,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ==================== Dispatches ====================
   
   app.get("/api/dispatches", async (req, res) => {
-    if (!requireRole(req, ["HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"])) {
+    if (!(await requireRole(req, ["HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"]))) {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
@@ -673,7 +673,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post("/api/dispatches", async (req, res) => {
-    if (!requireRole(req, ["HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"])) {
+    if (!(await requireRole(req, ["HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"]))) {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
@@ -692,7 +692,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ==================== Analytics ====================
   
   app.get("/api/analytics", async (req, res) => {
-    if (!requireRole(req, ["CONTROL_TOWER", "ADMIN"])) {
+    if (!(await requireRole(req, ["CONTROL_TOWER", "ADMIN"]))) {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
@@ -711,7 +711,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.get("/api/hub/stats", async (req, res) => {
-    if (!requireRole(req, ["HUB_OPERATOR", "QA_STAFF", "CONTROL_TOWER", "ADMIN"])) {
+    if (!(await requireRole(req, ["HUB_OPERATOR", "QA_STAFF", "CONTROL_TOWER", "ADMIN"]))) {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
@@ -724,7 +724,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.get("/api/control/stats", async (req, res) => {
-    if (!requireRole(req, ["CONTROL_TOWER", "ADMIN"])) {
+    if (!(await requireRole(req, ["CONTROL_TOWER", "ADMIN"]))) {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
@@ -739,7 +739,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ==================== Incidents ====================
   
   app.get("/api/incidents", async (req, res) => {
-    if (!requireRole(req, ["CONTROL_TOWER", "ADMIN"])) {
+    if (!(await requireRole(req, ["CONTROL_TOWER", "ADMIN"]))) {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
@@ -756,7 +756,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post("/api/incidents", async (req, res) => {
-    const user = getUser(req);
+    const user = await getUser(req);
     if (!user) {
       return res.status(401).json({ error: "Not authenticated" });
     }
@@ -777,7 +777,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.patch("/api/incidents/:id", async (req, res) => {
-    if (!requireRole(req, ["CONTROL_TOWER", "ADMIN"])) {
+    if (!(await requireRole(req, ["CONTROL_TOWER", "ADMIN"]))) {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
