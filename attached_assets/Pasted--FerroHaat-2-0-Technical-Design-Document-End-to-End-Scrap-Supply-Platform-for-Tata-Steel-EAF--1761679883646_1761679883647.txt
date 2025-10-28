@@ -1,0 +1,925 @@
+# FerroHaat 2.0: Technical Design Document
+## End-to-End Scrap Supply Platform for Tata Steel EAF
+
+**Version:** 1.0  
+**Date:** October 2025  
+**Status:** Production-Ready Specification
+
+---
+
+## Executive Summary
+
+FerroHaat 2.0 is a comprehensive digital platform designed to scale scrap metal supply from 35 KT/month to **75 KT/month** for Tata Steel's EAF operations in Ludhiana. The platform integrates supplier management, quality assurance, logistics optimization, and compliance tracking into a unified ecosystem.
+
+**Key Objectives:**
+- Close the 40-45 KT/month supply gap
+- Enforce rigorous A/B/C grading standards
+- Reduce logistics cost per tonne (LCPT) to <9% initially, <7% long-term
+- Enable full traceability for ESG/carbon credit monetization
+- Formalize supplier networks within 300-400 km radius
+
+---
+
+## 1. System Architecture
+
+### 1.1 High-Level Architecture
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                     API Gateway Layer                        │
+│           (Authentication, Rate Limiting, Routing)           │
+└─────────────────────────────────────────────────────────────┘
+                              │
+        ┌─────────────────────┼─────────────────────┐
+        │                     │                     │
+┌───────▼────────┐   ┌────────▼────────┐   ┌──────▼──────┐
+│  Mobile Apps   │   │   Web Console   │   │  IoT Gateway│
+│  (iOS/Android) │   │  (Hub/Control   │   │  (Devices)  │
+└────────────────┘   │    Tower)       │   └─────────────┘
+                     └─────────────────┘
+                              │
+        ┌─────────────────────┼─────────────────────┐
+        │                     │                     │
+┌───────▼────────┐   ┌────────▼────────┐   ┌──────▼──────┐
+│ Supplier Mgmt  │   │  Quality Mgmt   │   │  Logistics  │
+│   Service      │   │    Service      │   │   Service   │
+└────────────────┘   └─────────────────┘   └─────────────┘
+        │                     │                     │
+        └─────────────────────┼─────────────────────┘
+                              │
+        ┌─────────────────────┼─────────────────────┐
+        │                     │                     │
+┌───────▼────────┐   ┌────────▼────────┐   ┌──────▼──────┐
+│   Pricing &    │   │  Compliance &   │   │  Analytics  │
+│    Finance     │   │      ESG        │   │   Service   │
+└────────────────┘   └─────────────────┘   └─────────────┘
+                              │
+                     ┌────────▼────────┐
+                     │  Data Lake &    │
+                     │  Event Store    │
+                     └─────────────────┘
+```
+
+### 1.2 Technology Stack
+
+**Frontend:**
+- Mobile: React Native (iOS/Android)
+- Web: React 18+ with TypeScript
+- State Management: Redux Toolkit + RTK Query
+- UI Components: Material-UI / Ant Design
+- Maps: Google Maps API / MapBox
+
+**Backend:**
+- API Gateway: Kong / AWS API Gateway
+- Services: Node.js (NestJS) / Go for high-performance services
+- Message Queue: Apache Kafka / RabbitMQ
+- Caching: Redis
+- Search: Elasticsearch
+
+**Database:**
+- Primary: PostgreSQL (transactional data)
+- Time-series: TimescaleDB (sensor data)
+- Document: MongoDB (logs, documents)
+- Graph: Neo4j (traceability chains)
+
+**Infrastructure:**
+- Cloud: AWS / Azure / Hybrid
+- Containers: Docker + Kubernetes
+- CI/CD: GitHub Actions / GitLab CI
+- Monitoring: Prometheus + Grafana
+- Logging: ELK Stack
+
+**IoT & Integration:**
+- IoT Platform: AWS IoT Core / Azure IoT Hub
+- Edge Computing: AWS Greengrass
+- API Integration: REST / gRPC / MQTT
+
+---
+
+## 2. Data Model
+
+### 2.1 Core Entities
+
+#### Vendor
+```typescript
+interface Vendor {
+  id: string;
+  businessName: string;
+  kyc: {
+    pan: string;
+    gstin: string;
+    aadhaarVerified: boolean;
+    bankAccount: BankDetails;
+    documents: Document[];
+  };
+  contactPerson: ContactDetails;
+  address: GeoLocation;
+  tier: 'BRONZE' | 'SILVER' | 'GOLD' | 'PLATINUM';
+  trainingStatus: TrainingRecord[];
+  reliabilityScore: number; // 0-100
+  gradeAPercent: number;
+  onTimeDeliveryPercent: number;
+  safetyIncidentCount: number;
+  activeContracts: string[]; // Contract IDs
+  createdAt: Date;
+  updatedAt: Date;
+  status: 'ACTIVE' | 'SUSPENDED' | 'BLOCKED';
+}
+```
+
+#### Contract
+```typescript
+interface Contract {
+  id: string;
+  type: 'LTA' | 'CDC' | 'SPOT';
+  vendorId: string;
+  startDate: Date;
+  endDate: Date;
+  indexLink: {
+    source: 'ARGUS' | 'PLATTS' | 'CUSTOM';
+    baseGrade: string;
+    adjustmentFormula: string;
+  };
+  quantityCommitment: {
+    monthly: number; // tonnes
+    tolerance: number; // %
+  };
+  gradeBands: {
+    gradeA: { min: number; target: number; premium: number };
+    gradeB: { min: number; penalty: number };
+    gradeC: { max: number; penalty: number };
+  };
+  penalties: PenaltyClause[];
+  bonuses: BonusClause[];
+  paymentTerms: {
+    gradeA: string; // "T+1"
+    gradeB: string; // "T+3"
+    gradeC: string; // "T+7"
+  };
+  status: 'DRAFT' | 'ACTIVE' | 'EXPIRED' | 'TERMINATED';
+}
+```
+
+#### Lot
+```typescript
+interface Lot {
+  id: string;
+  vendorId: string;
+  contractId?: string;
+  sourceType: 'ELV' | 'C&D' | 'PROMPT' | 'LMS' | 'HMS' | 'OTHER';
+  estimatedWeight: number; // kg
+  actualWeight?: number;
+  photos: string[]; // S3 URLs
+  videos?: string[];
+  preProcessingChecklist: {
+    depolluted: boolean;
+    segregated: boolean;
+    sizedCorrectly: boolean;
+    noSealedContainers: boolean;
+  };
+  hubId: string;
+  pickupSlot: {
+    requestedDate: Date;
+    requestedTimeWindow: TimeWindow;
+    confirmedDate?: Date;
+    actualPickupTime?: Date;
+  };
+  status: 'CREATED' | 'SCHEDULED' | 'IN_TRANSIT' | 'GATE_IN' | 
+          'QA_IN_PROGRESS' | 'GRADED' | 'PROCESSED' | 'DISPATCHED';
+  routeId?: string;
+  priceEstimate?: PriceBreakdown;
+  createdAt: Date;
+  updatedAt: Date;
+}
+```
+
+#### TestResult
+```typescript
+interface TestResult {
+  id: string;
+  lotId: string;
+  testType: 'LIBS' | 'XRF' | 'AI_VISION' | 'DENSITY' | 'MOISTURE' | 'RADIATION';
+  samplePlan: {
+    sampleCount: number;
+    samplePoints: string[]; // locations
+    methodology: string;
+  };
+  chemistry: {
+    Cu: number; // %
+    Sn: number;
+    Ni: number;
+    Cr: number;
+    Mo: number;
+    combinedResiduals: number;
+  };
+  physicalProperties: {
+    bulkDensity?: number; // lb/ft³
+    moisture?: number; // %
+    averageSize?: number; // mm
+  };
+  contaminants: {
+    coatings: boolean;
+    galvanized: boolean;
+    paint: boolean;
+    oil: boolean;
+    plastic: boolean;
+    rubber: boolean;
+    nonMetals: string[];
+  };
+  radiationCheck: {
+    passed: boolean;
+    readingCPM?: number;
+    isotopesDetected?: string[];
+  };
+  deviceId: string;
+  operatorId: string;
+  rawData: any; // sensor payload
+  dataHash: string; // integrity
+  testedAt: Date;
+}
+```
+
+#### Grade
+```typescript
+interface Grade {
+  lotId: string;
+  grade: 'A' | 'B' | 'C' | 'REJECTED';
+  ruleVersion: string; // e.g., "v1.2.0"
+  gradingCriteria: {
+    cuThreshold: number;
+    snThreshold: number;
+    residualsThreshold: number;
+    densityRange: [number, number];
+    contaminationAllowed: string[];
+  };
+  graderId: string; // auto or manual
+  manualOverride?: {
+    reason: string;
+    approvedBy: string;
+  };
+  timestamp: Date;
+  confidence?: number; // if ML-assisted
+}
+```
+
+#### CoQ (Certificate of Quality)
+```typescript
+interface CoQ {
+  id: string;
+  lotId: string;
+  batchNumber: string;
+  grade: 'A' | 'B' | 'C';
+  weight: number;
+  chemistry: ChemistryProfile;
+  testResults: string[]; // TestResult IDs
+  dataHash: string; // immutable proof
+  qrCode: string; // generated
+  rfidTag?: string;
+  issuedBy: string;
+  issuedAt: Date;
+  validUntil?: Date;
+  documentUrl: string; // PDF in S3
+  chainOfCustody: string[]; // event IDs
+}
+```
+
+#### Route
+```typescript
+interface Route {
+  id: string;
+  date: Date;
+  vehicleId: string;
+  driverId: string;
+  carrierId: string;
+  stops: RouteStop[];
+  optimization: {
+    totalDistance: number; // km
+    estimatedDuration: number; // minutes
+    emptyRunKm: number;
+    fuelEstimate: number; // liters
+    carbonEmission: number; // kg CO2
+    backhauls: string[]; // matched return loads
+  };
+  status: 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+  sla: {
+    targetCompletionTime: Date;
+    actualCompletionTime?: Date;
+    onTime: boolean;
+  };
+  createdAt: Date;
+}
+
+interface RouteStop {
+  sequence: number;
+  type: 'PICKUP' | 'DELIVERY';
+  lotId?: string;
+  location: GeoLocation;
+  timeWindow: TimeWindow;
+  serviceTime: number; // minutes
+  actualArrival?: Date;
+  actualDeparture?: Date;
+  proofOfPickup?: {
+    photos: string[];
+    signature: string;
+    odometerReading: number;
+  };
+}
+```
+
+#### InventoryBin
+```typescript
+interface InventoryBin {
+  id: string;
+  hubId: string;
+  binNumber: string;
+  grade: 'A' | 'B' | 'C';
+  chemistryProfile: {
+    avgCu: number;
+    avgSn: number;
+    avgResiduals: number;
+    sampleSize: number;
+  };
+  quantity: number; // tonnes
+  lots: string[]; // Lot IDs
+  fifoOrder: Date[]; // lot arrival dates
+  maxCapacity: number;
+  minThreshold: number;
+  status: 'AVAILABLE' | 'RESERVED' | 'DEPLETED';
+  lastUpdated: Date;
+}
+```
+
+#### Dispatch
+```typescript
+interface Dispatch {
+  id: string;
+  destinationType: 'EAF' | 'WAREHOUSE' | 'TRANSFER';
+  destination: string;
+  bins: string[]; // InventoryBin IDs
+  blendComposition: {
+    targetChemistry: ChemistryProfile;
+    actualChemistry: ChemistryProfile;
+    withinSpec: boolean;
+  };
+  totalWeight: number;
+  vehicleId: string;
+  documents: {
+    coqs: string[]; // CoQ IDs
+    invoices: string[];
+    eLorryReceipt: string;
+    eWayBill: string;
+  };
+  eta: Date;
+  actualDelivery?: Date;
+  receivedBy?: string;
+  status: 'PLANNED' | 'LOADED' | 'IN_TRANSIT' | 'DELIVERED';
+  createdAt: Date;
+}
+```
+
+#### Invoice
+```typescript
+interface Invoice {
+  id: string;
+  lotId: string;
+  vendorId: string;
+  invoiceNumber: string;
+  lineItems: {
+    description: string;
+    weight: number;
+    baseRate: number;
+    gradeAdjustment: number;
+    freightCharges: number;
+    subtotal: number;
+  }[];
+  pricing: {
+    indexBase: number;
+    indexSource: string;
+    indexDate: Date;
+    gradeBonus: number;
+    volumeBonus: number;
+    penalties: number;
+  };
+  tax: {
+    gst: number;
+    tds: number;
+    cess: number;
+  };
+  totalAmount: number;
+  escrowStatus: 'PENDING' | 'RELEASED' | 'DISPUTED' | 'RELEASED_PARTIAL';
+  escrowMilestones: {
+    gateIn: { completed: boolean; date?: Date; amount: number };
+    qaComplete: { completed: boolean; date?: Date; amount: number };
+    coqIssued: { completed: boolean; date?: Date; amount: number };
+  };
+  paymentDueDate: Date;
+  paymentDate?: Date;
+  eInvoiceDetails: {
+    irn: string;
+    ackNo: string;
+    ackDate: Date;
+    qrCode: string;
+  };
+  createdAt: Date;
+}
+```
+
+#### Incident
+```typescript
+interface Incident {
+  id: string;
+  type: 'SEALED_CONTAINER' | 'RADIATION' | 'CONTAMINATION' | 
+        'SAFETY' | 'QUALITY' | 'THEFT' | 'ACCIDENT';
+  severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+  lotId?: string;
+  routeId?: string;
+  hubId?: string;
+  vendorId?: string;
+  description: string;
+  evidence: {
+    photos: string[];
+    videos: string[];
+    sensorData: any;
+    witnessStatements: string[];
+  };
+  reportedBy: string;
+  reportedAt: Date;
+  status: 'OPEN' | 'INVESTIGATING' | 'RESOLVED' | 'ESCALATED';
+  resolution?: {
+    action: string;
+    resolvedBy: string;
+    resolvedAt: Date;
+    notes: string;
+  };
+  regulatoryNotification?: {
+    authority: string;
+    notifiedAt: Date;
+    caseNumber: string;
+  };
+}
+```
+
+#### CarbonEntry
+```typescript
+interface CarbonEntry {
+  id: string;
+  entityType: 'LOT' | 'ROUTE' | 'PROCESSING' | 'DISPATCH';
+  entityId: string;
+  scope: 'SCOPE1' | 'SCOPE2' | 'SCOPE3';
+  activityType: string;
+  emissionFactor: number;
+  quantity: number;
+  unit: string;
+  totalEmissions: number; // kg CO2e
+  emissionsSaved?: number; // vs virgin material
+  creditsEligible: boolean;
+  certificationStandard?: 'GRS' | 'GSCC' | 'CCTS' | 'OTHER';
+  metadata: {
+    source: string;
+    methodology: string;
+    verificationStatus: string;
+  };
+  calculatedAt: Date;
+}
+```
+
+---
+
+## 3. API Specifications
+
+### 3.1 Supplier APIs
+
+#### POST /api/v1/suppliers/register
+```json
+Request:
+{
+  "businessName": "string",
+  "contactPerson": {
+    "name": "string",
+    "phone": "string",
+    "email": "string"
+  },
+  "kyc": {
+    "pan": "string",
+    "gstin": "string",
+    "bankAccount": { ... }
+  },
+  "address": { ... }
+}
+
+Response:
+{
+  "vendorId": "string",
+  "status": "PENDING_VERIFICATION",
+  "nextSteps": ["UPLOAD_DOCUMENTS", "COMPLETE_TRAINING"]
+}
+```
+
+#### POST /api/v1/lots
+```json
+Request:
+{
+  "sourceType": "ELV | C&D | PROMPT | ...",
+  "estimatedWeight": 1500,
+  "photos": ["base64..."],
+  "preProcessingChecklist": { ... },
+  "preferredPickupDate": "2025-11-01",
+  "preferredTimeWindow": "09:00-12:00"
+}
+
+Response:
+{
+  "lotId": "string",
+  "priceEstimate": {
+    "baseRate": 28000,
+    "gradeBonus": 2000,
+    "freightCharge": -800,
+    "netRate": 29200,
+    "totalEstimate": 43800
+  },
+  "pickupSlot": { ... }
+}
+```
+
+#### GET /api/v1/suppliers/{vendorId}/dashboard
+```json
+Response:
+{
+  "todayPrice": { ... },
+  "cdcCommitment": {
+    "monthlyTarget": 50,
+    "delivered": 32,
+    "pending": 18
+  },
+  "pendingLots": [ ... ],
+  "recentPayments": [ ... ],
+  "reliabilityScore": 87,
+  "currentTier": "SILVER"
+}
+```
+
+### 3.2 Hub Operations APIs
+
+#### POST /api/v1/hubs/{hubId}/gate-in
+```json
+Request:
+{
+  "lotId": "string",
+  "vehicleNumber": "string",
+  "radiationCheck": {
+    "passed": true,
+    "readingCPM": 15
+  },
+  "sealedContainerCheck": true,
+  "photos": ["..."]
+}
+
+Response:
+{
+  "gateInId": "string",
+  "weighbridgeToken": "string",
+  "qaQueuePosition": 3
+}
+```
+
+#### POST /api/v1/hubs/{hubId}/qa/test
+```json
+Request:
+{
+  "lotId": "string",
+  "testType": "LIBS",
+  "sampleCount": 5,
+  "readings": [
+    { "Cu": 0.04, "Sn": 0.015, "Ni": 0.08, ... }
+  ],
+  "deviceId": "LIBS-001",
+  "operatorId": "QA-USER-123"
+}
+
+Response:
+{
+  "testResultId": "string",
+  "averageChemistry": { ... },
+  "preliminaryGrade": "A",
+  "confidence": 0.95
+}
+```
+
+#### POST /api/v1/hubs/{hubId}/grading/finalize
+```json
+Request:
+{
+  "lotId": "string",
+  "testResults": ["TR-001", "TR-002"],
+  "manualOverride": false
+}
+
+Response:
+{
+  "gradeId": "string",
+  "finalGrade": "A",
+  "coqId": "COQ-123456",
+  "coqUrl": "https://...",
+  "qrCode": "data:image/png;base64,...",
+  "escrowReleaseTriggered": true
+}
+```
+
+### 3.3 Logistics APIs
+
+#### POST /api/v1/logistics/routes/optimize
+```json
+Request:
+{
+  "date": "2025-11-01",
+  "pickups": ["LOT-001", "LOT-002", ...],
+  "constraints": {
+    "maxVehicles": 10,
+    "maxRouteDistance": 300,
+    "timeWindows": true
+  }
+}
+
+Response:
+{
+  "routes": [
+    {
+      "routeId": "RT-001",
+      "vehicleId": "TRK-456",
+      "stops": [ ... ],
+      "totalDistance": 245,
+      "estimatedDuration": 480,
+      "emptyRunKm": 12,
+      "backhauls": ["LOT-099"]
+    }
+  ],
+  "optimizationStats": {
+    "emptyRunReduction": "18%",
+    "totalKm": 2450,
+    "vehiclesUsed": 8
+  }
+}
+```
+
+#### GET /api/v1/logistics/tracking/{routeId}
+```json
+Response:
+{
+  "routeId": "RT-001",
+  "currentStop": 3,
+  "totalStops": 7,
+  "currentLocation": { "lat": 30.9010, "lng": 75.8573 },
+  "eta": "2025-11-01T14:30:00Z",
+  "slaStatus": "ON_TIME",
+  "completedPickups": ["LOT-001", "LOT-002"]
+}
+```
+
+### 3.4 Pricing APIs
+
+#### GET /api/v1/pricing/current
+```json
+Request Query Params:
+?grade=A&location=30.9010,75.8573&weight=1500
+
+Response:
+{
+  "baseRate": 28500,
+  "indexSource": "ARGUS_HMS_1",
+  "indexDate": "2025-10-28",
+  "adjustments": {
+    "gradeAPremium": 2000,
+    "locationFreight": -850,
+    "volumeBonus": 500
+  },
+  "netRate": 30150,
+  "validUntil": "2025-10-28T23:59:59Z"
+}
+```
+
+### 3.5 Analytics APIs
+
+#### GET /api/v1/analytics/quality-dashboard
+```json
+Response:
+{
+  "period": "2025-10",
+  "gradeDistribution": {
+    "A": 62,
+    "B": 28,
+    "C": 10
+  },
+  "chemistryAverages": {
+    "Cu": 0.08,
+    "Sn": 0.03
+  },
+  "rejectionRate": 2.3,
+  "topIncidents": [ ... ]
+}
+```
+
+---
+
+## 4. Key Algorithms
+
+### 4.1 Auto-Grading Engine
+
+```python
+def calculate_grade(test_results: List[TestResult]) -> Grade:
+    """
+    Apply grading rules to determine final grade
+    """
+    # Aggregate chemistry from multiple samples
+    avg_chemistry = aggregate_chemistry(test_results)
+    
+    # Check radiation (automatic fail)
+    if not all(t.radiationCheck.passed for t in test_results):
+        return Grade(grade='REJECTED', reason='RADIATION')
+    
+    # Check sealed containers
+    if has_sealed_containers(test_results):
+        return Grade(grade='REJECTED', reason='SEALED_CONTAINER')
+    
+    # Apply grade rules (v1.2.0)
+    if (avg_chemistry.Cu < 0.06 and 
+        avg_chemistry.Sn < 0.02 and
+        avg_chemistry.combined_residuals < 0.25 and
+        avg_chemistry.bulk_density > 85 and
+        no_contaminants(test_results)):
+        return Grade(grade='A', rule_version='1.2.0')
+    
+    elif (avg_chemistry.Cu < 0.15 and 
+          avg_chemistry.Sn < 0.05 and
+          avg_chemistry.combined_residuals < 0.50 and
+          avg_chemistry.bulk_density >= 70):
+        return Grade(grade='B', rule_version='1.2.0')
+    
+    elif (avg_chemistry.Cu < 0.30 and 
+          avg_chemistry.Sn < 0.08 and
+          avg_chemistry.combined_residuals < 0.60):
+        return Grade(grade='C', rule_version='1.2.0')
+    
+    else:
+        return Grade(grade='REJECTED', reason='OUT_OF_SPEC')
+```
+
+### 4.2 Route Optimization (VRP)
+
+```python
+def optimize_routes(pickups: List[Lot], 
+                   vehicles: List[Vehicle],
+                   constraints: Constraints) -> List[Route]:
+    """
+    Capacitated Vehicle Routing Problem with time windows
+    """
+    # Build distance matrix
+    locations = [hub] + [p.location for p in pickups]
+    distance_matrix = compute_distance_matrix(locations)
+    
+    # Initialize OR-Tools VRP solver
+    manager = pywrapcp.RoutingIndexManager(
+        len(locations), len(vehicles), 0)
+    routing = pywrapcp.RoutingModel(manager)
+    
+    # Distance callback
+    def distance_callback(from_index, to_index):
+        from_node = manager.IndexToNode(from_index)
+        to_node = manager.IndexToNode(to_index)
+        return distance_matrix[from_node][to_node]
+    
+    transit_callback_index = routing.RegisterTransitCallback(
+        distance_callback)
+    routing.SetArcCostEvaluatorOfAllVehicles(transit_callback_index)
+    
+    # Capacity constraint
+    def demand_callback(from_index):
+        from_node = manager.IndexToNode(from_index)
+        return pickups[from_node - 1].estimatedWeight if from_node > 0 else 0
+    
+    demand_callback_index = routing.RegisterUnaryTransitCallback(
+        demand_callback)
+    routing.AddDimensionWithVehicleCapacity(
+        demand_callback_index,
+        0,  # null capacity slack
+        [v.capacity for v in vehicles],
+        True,  # start cumul to zero
+        'Capacity')
+    
+    # Time window constraint
+    time_dimension_name = 'Time'
+    routing.AddDimension(
+        transit_callback_index,
+        30,  # allow waiting time
+        180,  # maximum time per vehicle (minutes)
+        False,  # don't force start cumul to zero
+        time_dimension_name)
+    
+    time_dimension = routing.GetDimensionOrDie(time_dimension_name)
+    for location_idx, time_window in enumerate(time_windows):
+        if location_idx == 0:
+            continue
+        index = manager.NodeToIndex(location_idx)
+        time_dimension.CumulVar(index).SetRange(
+            time_window.start, time_window.end)
+    
+    # Search parameters
+    search_parameters = pywrapcp.DefaultRoutingSearchParameters()
+    search_parameters.first_solution_strategy = (
+        routing_enums_pb2.FirstSolutionStrategy.PATH_CHEAPEST_ARC)
+    search_parameters.local_search_metaheuristic = (
+        routing_enums_pb2.LocalSearchMetaheuristic.GUIDED_LOCAL_SEARCH)
+    search_parameters.time_limit.seconds = 30
+    
+    # Solve
+    solution = routing.SolveWithParameters(search_parameters)
+    
+    # Extract routes
+    return extract_routes(manager, routing, solution, vehicles, pickups)
+```
+
+### 4.3 Blend Optimizer
+
+```python
+def optimize_blend(bins: List[InventoryBin], 
+                  target_weight: float,
+                  chemistry_constraints: ChemistrySpec) -> BlendPlan:
+    """
+    Linear programming to meet chemistry targets at minimum cost
+    """
+    from pulp import LpProblem, LpMinimize, LpVariable, lpSum
+    
+    # Decision variables: weight from each bin
+    x = {bin.id: LpVariable(f'bin_{bin.id}', 0, bin.quantity) 
+         for bin in bins}
+    
+    # Objective: minimize cost (or maximize quality score)
+    problem = LpProblem("Blend_Optimization", LpMinimize)
+    problem += lpSum([x[b.id] * get_cost(b) for b in bins])
+    
+    # Constraint: meet target weight
+    problem += lpSum([x[b.id] for b in bins]) == target_weight
+    
+    # Chemistry constraints
+    for element in ['Cu', 'Sn', 'Ni', 'Cr', 'Mo']:
+        max_ppm = chemistry_constraints[element]
+        problem += (
+            lpSum([x[b.id] * b.chemistryProfile[element] for b in bins]) 
+            <= max_ppm * target_weight
+        )
+    
+    # Solve
+    problem.solve()
+    
+    # Build blend plan
+    blend = {b.id: x[b.id].varValue for b in bins if x[b.id].varValue > 0}
+    actual_chemistry = calculate_blend_chemistry(blend, bins)
+    
+    return BlendPlan(
+        bins=blend,
+        totalWeight=sum(blend.values()),
+        chemistry=actual_chemistry,
+        withinSpec=check_spec(actual_chemistry, chemistry_constraints)
+    )
+```
+
+### 4.4 Reliability Score
+
+```python
+def calculate_reliability_score(vendor: Vendor, 
+                                period_days: int = 90) -> float:
+    """
+    Weighted scoring: 0-100
+    """
+    recent_lots = get_vendor_lots(vendor.id, days=period_days)
+    
+    if not recent_lots:
+        return 50  # default for new vendors
+    
+    # Metrics
+    on_time_pct = sum(1 for lot in recent_lots 
+                     if lot.pickupSlot.onTime) / len(recent_lots)
+    grade_a_pct = sum(1 for lot in recent_lots 
+                     if lot.grade.grade == 'A') / len(recent_lots)
+    
+    disputes = get_vendor_disputes(vendor.id, days=period_days)
+    dispute_rate = len(disputes) / len(recent_lots)
+    
+    incidents = get_vendor_incidents(vendor.id, days=period_days)
+    incident_penalty = min(len(incidents) * 5, 20)
+    
+    # Weights
+    score = (
+        on_time_pct * 35 +
+        grade_a_pct * 40 +
+        max(0, (1 - dispute_rate * 10)) * 15 +
+        max(0, 10 - incident_penalty)
+    )
+    
+    return round(score, 1)
+```
+
+---
+
+## 5. Integration Specifications
+
+### 5.1 Weighbridge Integration
