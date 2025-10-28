@@ -1,13 +1,790 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { insertLotSchema, insertVendorSchema, insertContractSchema, insertInvoiceSchema, insertTestResultSchema, insertGradeSchema, insertRouteSchema, insertInventoryBinSchema, insertDispatchSchema, insertIncidentSchema } from "@shared/schema";
+import { z } from "zod";
+import type { User } from "@shared/schema";
+
+// Create partial schemas for PATCH endpoints, omitting immutable fields
+const updateVendorSchema = insertVendorSchema.omit({
+  userId: true,
+}).partial();
+
+const updateLotSchema = insertLotSchema.omit({
+  vendorId: true,
+  contractId: true,
+}).partial();
+
+const updateContractSchema = insertContractSchema.omit({
+  vendorId: true,
+}).partial();
+
+const updateInvoiceSchema = insertInvoiceSchema.omit({
+  lotId: true,
+  vendorId: true,
+}).partial();
+
+const updateRouteSchema = insertRouteSchema.partial();
+
+const updateBinSchema = insertInventoryBinSchema.partial();
+
+const updateDispatchSchema = insertDispatchSchema.omit({
+  binIds: true,  // Bin assignments should not be modified after creation
+  destinationType: true,  // Destination type is immutable
+  destination: true,  // Destination is immutable
+  blendComposition: true,  // Blend composition is immutable once set
+  totalWeight: true,  // Total weight is immutable once dispatched
+}).partial();
+
+const updateIncidentSchema = insertIncidentSchema.omit({
+  reportedBy: true,
+}).partial();
+
+// Helper to get user from session
+function getUser(req: any): User | undefined {
+  return req.user;
+}
+
+// Helper for authorization
+function requireRole(req: any, allowedRoles: string[]): boolean {
+  const user = getUser(req);
+  return user && allowedRoles.includes(user.role);
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  // ==================== Authentication ====================
+  
+  app.get("/api/auth/user", (req, res) => {
+    const user = getUser(req);
+    if (!user) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+    res.json(user);
+  });
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  // ==================== Vendors ====================
+  
+  app.get("/api/vendor/me", async (req, res) => {
+    const user = getUser(req);
+    if (!user) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+
+    try {
+      const vendor = await storage.getVendorByUserId(user.id);
+      if (!vendor) {
+        return res.status(404).json({ error: "Vendor profile not found" });
+      }
+
+      res.json({ ...vendor, email: user.email });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch vendor profile" });
+    }
+  });
+
+  app.get("/api/vendors", async (req, res) => {
+    if (!requireRole(req, ["CONTROL_TOWER", "ADMIN"])) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const { status } = req.query;
+      const vendors = await storage.listVendors(status ? { status: status as string } : undefined);
+      
+      // Fetch user emails for each vendor
+      const vendorsWithEmails = await Promise.all(
+        vendors.map(async (vendor) => {
+          if (vendor.userId) {
+            const user = await storage.getUser(vendor.userId);
+            return { ...vendor, email: user?.email };
+          }
+          return vendor;
+        })
+      );
+
+      res.json(vendorsWithEmails);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch vendors" });
+    }
+  });
+
+  app.post("/api/vendors", async (req, res) => {
+    if (!requireRole(req, ["CONTROL_TOWER", "ADMIN"])) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const validatedData = insertVendorSchema.parse(req.body);
+      const vendor = await storage.createVendor(validatedData);
+      res.status(201).json(vendor);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create vendor" });
+    }
+  });
+
+  app.patch("/api/vendors/:id", async (req, res) => {
+    if (!requireRole(req, ["CONTROL_TOWER", "ADMIN"])) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const id = parseInt(req.params.id);
+      const validatedData = updateVendorSchema.parse(req.body);
+      const vendor = await storage.updateVendor(id, validatedData);
+      
+      if (!vendor) {
+        return res.status(404).json({ error: "Vendor not found" });
+      }
+
+      res.json(vendor);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update vendor" });
+    }
+  });
+
+  // ==================== Lots ====================
+  
+  app.get("/api/lots", async (req, res) => {
+    const user = getUser(req);
+    if (!user) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+
+    try {
+      if (user.role === "VENDOR") {
+        const vendor = await storage.getVendorByUserId(user.id);
+        if (!vendor) {
+          return res.json([]);
+        }
+        const lots = await storage.listLotsByVendor(vendor.id);
+        res.json(lots);
+      } else {
+        const lots = await storage.listAllLots();
+        res.json(lots);
+      }
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch lots" });
+    }
+  });
+
+  app.get("/api/lots/all", async (req, res) => {
+    if (!requireRole(req, ["CONTROL_TOWER", "ADMIN", "HUB_OPERATOR", "QA_STAFF"])) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const { status } = req.query;
+      const lots = await storage.listAllLots(status ? { status: status as string } : undefined);
+      res.json(lots);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch all lots" });
+    }
+  });
+
+  app.get("/api/lots/recent", async (req, res) => {
+    const user = getUser(req);
+    if (!user) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+
+    try {
+      // Vendors can only see their own recent lots
+      if (user.role === "VENDOR") {
+        const vendor = await storage.getVendorByUserId(user.id);
+        if (!vendor) {
+          return res.json([]);
+        }
+        const allLots = await storage.listLotsByVendor(vendor.id);
+        // Get the 5 most recent lots
+        const recentLots = allLots.slice(0, 5);
+        res.json(recentLots);
+      } else {
+        // Other roles can see system-wide recent lots
+        const lots = await storage.listRecentLots(5);
+        res.json(lots);
+      }
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch recent lots" });
+    }
+  });
+
+  app.get("/api/lots/:id", async (req, res) => {
+    const user = getUser(req);
+    if (!user) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+
+    try {
+      const id = parseInt(req.params.id);
+      const lot = await storage.getLot(id);
+
+      if (!lot) {
+        return res.status(404).json({ error: "Lot not found" });
+      }
+
+      // Vendors can only see their own lots
+      if (user.role === "VENDOR") {
+        const vendor = await storage.getVendorByUserId(user.id);
+        if (!vendor || lot.vendorId !== vendor.id) {
+          return res.status(403).json({ error: "Access denied" });
+        }
+      }
+
+      res.json(lot);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch lot" });
+    }
+  });
+
+  app.post("/api/lots", async (req, res) => {
+    const user = getUser(req);
+    if (!user || user.role !== "VENDOR") {
+      return res.status(403).json({ error: "Only vendors can create lots" });
+    }
+
+    try {
+      const vendor = await storage.getVendorByUserId(user.id);
+      if (!vendor) {
+        return res.status(404).json({ error: "Vendor profile not found" });
+      }
+
+      const validatedData = insertLotSchema.parse({
+        ...req.body,
+        vendorId: vendor.id,
+      });
+      const lot = await storage.createLot(validatedData);
+      res.status(201).json(lot);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create lot" });
+    }
+  });
+
+  app.patch("/api/lots/:id", async (req, res) => {
+    const user = getUser(req);
+    if (!user) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+
+    try {
+      const id = parseInt(req.params.id);
+      const lot = await storage.getLot(id);
+
+      if (!lot) {
+        return res.status(404).json({ error: "Lot not found" });
+      }
+
+      // Vendors can only update their own lots
+      if (user.role === "VENDOR") {
+        const vendor = await storage.getVendorByUserId(user.id);
+        if (!vendor || lot.vendorId !== vendor.id) {
+          return res.status(403).json({ error: "Access denied" });
+        }
+      }
+
+      const validatedData = updateLotSchema.parse(req.body);
+      const updatedLot = await storage.updateLot(id, validatedData);
+      res.json(updatedLot);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update lot" });
+    }
+  });
+
+  app.get("/api/lots/:id/grade", async (req, res) => {
+    const user = getUser(req);
+    if (!user) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+
+    try {
+      const lotId = parseInt(req.params.id);
+      
+      // Verify lot ownership for vendors
+      const lot = await storage.getLot(lotId);
+      if (!lot) {
+        return res.status(404).json({ error: "Lot not found" });
+      }
+
+      if (user.role === "VENDOR") {
+        const vendor = await storage.getVendorByUserId(user.id);
+        if (!vendor || lot.vendorId !== vendor.id) {
+          return res.status(403).json({ error: "Access denied" });
+        }
+      }
+
+      const grade = await storage.getGradeByLot(lotId);
+
+      if (!grade) {
+        return res.status(404).json({ error: "Grade not found" });
+      }
+
+      res.json(grade);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch grade" });
+    }
+  });
+
+  app.get("/api/lots/:id/coq", async (req, res) => {
+    const user = getUser(req);
+    if (!user) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+
+    try {
+      const lotId = parseInt(req.params.id);
+      
+      // Verify lot ownership for vendors
+      const lot = await storage.getLot(lotId);
+      if (!lot) {
+        return res.status(404).json({ error: "Lot not found" });
+      }
+
+      if (user.role === "VENDOR") {
+        const vendor = await storage.getVendorByUserId(user.id);
+        if (!vendor || lot.vendorId !== vendor.id) {
+          return res.status(403).json({ error: "Access denied" });
+        }
+      }
+
+      const coq = await storage.getCoQByLot(lotId);
+
+      if (!coq) {
+        return res.status(404).json({ error: "Certificate of Quality not found" });
+      }
+
+      res.json(coq);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch CoQ" });
+    }
+  });
+
+  // ==================== Quality Testing ====================
+  
+  app.get("/api/qa/pending", async (req, res) => {
+    if (!requireRole(req, ["QA_STAFF", "HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"])) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const lots = await storage.listAllLots({ status: "GATE_IN" });
+      res.json(lots);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch pending QA lots" });
+    }
+  });
+
+  app.get("/api/qa/tests", async (req, res) => {
+    if (!requireRole(req, ["QA_STAFF", "HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"])) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const lots = await storage.listRecentLots(10);
+      res.json(lots);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch QA tests" });
+    }
+  });
+
+  app.post("/api/qa/tests", async (req, res) => {
+    if (!requireRole(req, ["QA_STAFF", "HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"])) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const validatedData = insertTestResultSchema.parse(req.body);
+      const testResult = await storage.createTestResult(validatedData);
+      res.status(201).json(testResult);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create test result" });
+    }
+  });
+
+  app.post("/api/grades", async (req, res) => {
+    if (!requireRole(req, ["QA_STAFF", "HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"])) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const validatedData = insertGradeSchema.parse(req.body);
+      const grade = await storage.createGrade(validatedData);
+      res.status(201).json(grade);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create grade" });
+    }
+  });
+
+  // ==================== Gate Operations ====================
+  
+  app.get("/api/gate/pending", async (req, res) => {
+    if (!requireRole(req, ["HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"])) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const lots = await storage.listAllLots({ status: "IN_TRANSIT" });
+      res.json(lots);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch pending gate operations" });
+    }
+  });
+
+  // ==================== Inventory ====================
+  
+  app.get("/api/bins", async (req, res) => {
+    if (!requireRole(req, ["HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"])) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const { hubId, grade } = req.query;
+      const bins = await storage.listBins({
+        hubId: hubId as string | undefined,
+        grade: grade as string | undefined,
+      });
+      res.json(bins);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch inventory bins" });
+    }
+  });
+
+  app.post("/api/bins", async (req, res) => {
+    if (!requireRole(req, ["HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"])) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const validatedData = insertInventoryBinSchema.parse(req.body);
+      const bin = await storage.createBin(validatedData);
+      res.status(201).json(bin);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create bin" });
+    }
+  });
+
+  app.patch("/api/bins/:id", async (req, res) => {
+    if (!requireRole(req, ["HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"])) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const id = parseInt(req.params.id);
+      const validatedData = updateBinSchema.parse(req.body);
+      const bin = await storage.updateBin(id, validatedData);
+      
+      if (!bin) {
+        return res.status(404).json({ error: "Bin not found" });
+      }
+
+      res.json(bin);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update bin" });
+    }
+  });
+
+  // ==================== Routes ====================
+  
+  app.get("/api/routes", async (req, res) => {
+    if (!requireRole(req, ["CONTROL_TOWER", "ADMIN"])) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const { status } = req.query;
+      const routes = await storage.listRoutes(status ? { status: status as string } : undefined);
+      res.json(routes);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch routes" });
+    }
+  });
+
+  app.post("/api/routes", async (req, res) => {
+    if (!requireRole(req, ["CONTROL_TOWER", "ADMIN"])) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const validatedData = insertRouteSchema.parse(req.body);
+      const route = await storage.createRoute(validatedData);
+      res.status(201).json(route);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create route" });
+    }
+  });
+
+  app.patch("/api/routes/:id", async (req, res) => {
+    if (!requireRole(req, ["CONTROL_TOWER", "ADMIN"])) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const id = parseInt(req.params.id);
+      const validatedData = updateRouteSchema.parse(req.body);
+      const route = await storage.updateRoute(id, validatedData);
+      
+      if (!route) {
+        return res.status(404).json({ error: "Route not found" });
+      }
+
+      res.json(route);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update route" });
+    }
+  });
+
+  // ==================== Contracts ====================
+  
+  app.get("/api/contracts", async (req, res) => {
+    const user = getUser(req);
+    if (!user) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+
+    try {
+      if (user.role === "VENDOR") {
+        const vendor = await storage.getVendorByUserId(user.id);
+        if (!vendor) {
+          return res.json([]);
+        }
+        const contracts = await storage.listContractsByVendor(vendor.id);
+        res.json(contracts);
+      } else {
+        res.json([]);
+      }
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch contracts" });
+    }
+  });
+
+  app.post("/api/contracts", async (req, res) => {
+    if (!requireRole(req, ["CONTROL_TOWER", "ADMIN"])) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const validatedData = insertContractSchema.parse(req.body);
+      const contract = await storage.createContract(validatedData);
+      res.status(201).json(contract);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create contract" });
+    }
+  });
+
+  // ==================== Invoices ====================
+  
+  app.get("/api/invoices", async (req, res) => {
+    const user = getUser(req);
+    if (!user) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+
+    try {
+      if (user.role === "VENDOR") {
+        const vendor = await storage.getVendorByUserId(user.id);
+        if (!vendor) {
+          return res.json([]);
+        }
+        const invoices = await storage.listInvoicesByVendor(vendor.id);
+        res.json(invoices);
+      } else {
+        res.json([]);
+      }
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch invoices" });
+    }
+  });
+
+  app.post("/api/invoices", async (req, res) => {
+    if (!requireRole(req, ["CONTROL_TOWER", "ADMIN"])) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const validatedData = insertInvoiceSchema.parse(req.body);
+      const invoice = await storage.createInvoice(validatedData);
+      res.status(201).json(invoice);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create invoice" });
+    }
+  });
+
+  // ==================== Dispatches ====================
+  
+  app.get("/api/dispatches", async (req, res) => {
+    if (!requireRole(req, ["HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"])) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const { status } = req.query;
+      const dispatches = await storage.listDispatches(status ? { status: status as string } : undefined);
+      res.json(dispatches);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch dispatches" });
+    }
+  });
+
+  app.post("/api/dispatches", async (req, res) => {
+    if (!requireRole(req, ["HUB_OPERATOR", "CONTROL_TOWER", "ADMIN"])) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const validatedData = insertDispatchSchema.parse(req.body);
+      const dispatch = await storage.createDispatch(validatedData);
+      res.status(201).json(dispatch);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create dispatch" });
+    }
+  });
+
+  // ==================== Analytics ====================
+  
+  app.get("/api/analytics", async (req, res) => {
+    if (!requireRole(req, ["CONTROL_TOWER", "ADMIN"])) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    // Mock analytics data - would be computed from actual data
+    res.json({
+      monthlyVolume: 45000,
+      avgGradeA: 65.2,
+      activeSuppliers: 127,
+      logisticsCost: 2850000,
+      gradeDistribution: {
+        gradeA: 65.2,
+        gradeB: 25.8,
+        gradeC: 9.0,
+      },
+    });
+  });
+
+  app.get("/api/hub/stats", async (req, res) => {
+    if (!requireRole(req, ["HUB_OPERATOR", "QA_STAFF", "CONTROL_TOWER", "ADMIN"])) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    res.json({
+      gateInToday: 8,
+      qaPending: 5,
+      inventoryCount: 12,
+      dispatchReady: 3,
+    });
+  });
+
+  app.get("/api/control/stats", async (req, res) => {
+    if (!requireRole(req, ["CONTROL_TOWER", "ADMIN"])) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    res.json({
+      totalVendors: 127,
+      totalLots: 1543,
+      activeRoutes: 18,
+      gradeAPercent: 65.2,
+    });
+  });
+
+  // ==================== Incidents ====================
+  
+  app.get("/api/incidents", async (req, res) => {
+    if (!requireRole(req, ["CONTROL_TOWER", "ADMIN"])) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const { status, severity } = req.query;
+      const incidents = await storage.listIncidents({
+        status: status as string | undefined,
+        severity: severity as string | undefined,
+      });
+      res.json(incidents);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch incidents" });
+    }
+  });
+
+  app.post("/api/incidents", async (req, res) => {
+    const user = getUser(req);
+    if (!user) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+
+    try {
+      const validatedData = insertIncidentSchema.parse({
+        ...req.body,
+        reportedBy: user.id,
+      });
+      const incident = await storage.createIncident(validatedData);
+      res.status(201).json(incident);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create incident" });
+    }
+  });
+
+  app.patch("/api/incidents/:id", async (req, res) => {
+    if (!requireRole(req, ["CONTROL_TOWER", "ADMIN"])) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const id = parseInt(req.params.id);
+      const validatedData = updateIncidentSchema.parse(req.body);
+      const incident = await storage.updateIncident(id, validatedData);
+      
+      if (!incident) {
+        return res.status(404).json({ error: "Incident not found" });
+      }
+
+      res.json(incident);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update incident" });
+    }
+  });
 
   const httpServer = createServer(app);
 

@@ -1,38 +1,425 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import { db } from "./db";
+import { eq, desc, and, sql } from "drizzle-orm";
+import {
+  users,
+  vendors,
+  lots,
+  contracts,
+  invoices,
+  testResults,
+  grades,
+  coqs,
+  routes,
+  inventoryBins,
+  dispatches,
+  incidents,
+  type User,
+  type UpsertUser,
+  type Vendor,
+  type InsertVendor,
+  type Lot,
+  type InsertLot,
+  type Contract,
+  type InsertContract,
+  type Invoice,
+  type InsertInvoice,
+  type TestResult,
+  type InsertTestResult,
+  type Grade,
+  type InsertGrade,
+  type CoQ,
+  type InsertCoQ,
+  type Route,
+  type InsertRoute,
+  type InventoryBin,
+  type InsertInventoryBin,
+  type Dispatch,
+  type InsertDispatch,
+  type Incident,
+  type InsertIncident,
+} from "@shared/schema";
 
 export interface IStorage {
+  // Users
   getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  upsertUser(user: UpsertUser): Promise<User>;
+
+  // Vendors
+  getVendor(id: number): Promise<Vendor | undefined>;
+  getVendorByUserId(userId: string): Promise<Vendor | undefined>;
+  listVendors(filters?: { status?: string }): Promise<Vendor[]>;
+  createVendor(vendor: InsertVendor): Promise<Vendor>;
+  updateVendor(id: number, vendor: Partial<InsertVendor>): Promise<Vendor | undefined>;
+
+  // Lots
+  getLot(id: number): Promise<Lot | undefined>;
+  listLotsByVendor(vendorId: number): Promise<Lot[]>;
+  listAllLots(filters?: { status?: string }): Promise<Lot[]>;
+  listRecentLots(limit?: number): Promise<Lot[]>;
+  createLot(lot: InsertLot): Promise<Lot>;
+  updateLot(id: number, lot: Partial<InsertLot>): Promise<Lot | undefined>;
+
+  // Contracts
+  getContract(id: number): Promise<Contract | undefined>;
+  listContractsByVendor(vendorId: number): Promise<Contract[]>;
+  createContract(contract: InsertContract): Promise<Contract>;
+  updateContract(id: number, contract: Partial<InsertContract>): Promise<Contract | undefined>;
+
+  // Invoices
+  getInvoice(id: number): Promise<Invoice | undefined>;
+  listInvoicesByVendor(vendorId: number): Promise<Invoice[]>;
+  createInvoice(invoice: InsertInvoice): Promise<Invoice>;
+  updateInvoice(id: number, invoice: Partial<InsertInvoice>): Promise<Invoice | undefined>;
+
+  // Quality Testing
+  getTestResult(id: number): Promise<TestResult | undefined>;
+  listTestResultsByLot(lotId: number): Promise<TestResult[]>;
+  createTestResult(result: InsertTestResult): Promise<TestResult>;
+
+  // Grades
+  getGradeByLot(lotId: number): Promise<Grade | undefined>;
+  createGrade(grade: InsertGrade): Promise<Grade>;
+
+  // CoQ
+  getCoQByLot(lotId: number): Promise<CoQ | undefined>;
+  createCoQ(coq: InsertCoQ): Promise<CoQ>;
+
+  // Routes
+  getRoute(id: number): Promise<Route | undefined>;
+  listRoutes(filters?: { status?: string }): Promise<Route[]>;
+  createRoute(route: InsertRoute): Promise<Route>;
+  updateRoute(id: number, route: Partial<InsertRoute>): Promise<Route | undefined>;
+
+  // Inventory Bins
+  getBin(id: number): Promise<InventoryBin | undefined>;
+  listBins(filters?: { hubId?: string; grade?: string }): Promise<InventoryBin[]>;
+  createBin(bin: InsertInventoryBin): Promise<InventoryBin>;
+  updateBin(id: number, bin: Partial<InsertInventoryBin>): Promise<InventoryBin | undefined>;
+
+  // Dispatches
+  getDispatch(id: number): Promise<Dispatch | undefined>;
+  listDispatches(filters?: { status?: string }): Promise<Dispatch[]>;
+  createDispatch(dispatch: InsertDispatch): Promise<Dispatch>;
+  updateDispatch(id: number, dispatch: Partial<InsertDispatch>): Promise<Dispatch | undefined>;
+
+  // Incidents
+  getIncident(id: number): Promise<Incident | undefined>;
+  listIncidents(filters?: { status?: string; severity?: string }): Promise<Incident[]>;
+  createIncident(incident: InsertIncident): Promise<Incident>;
+  updateIncident(id: number, incident: Partial<InsertIncident>): Promise<Incident | undefined>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
-  }
-
+export class DbStorage implements IStorage {
+  // ==================== Users ====================
   async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+    const result = await db.select().from(users).where(eq(users.id, id));
+    return result[0];
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const result = await db.select().from(users).where(eq(users.email, email));
+    return result[0];
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+  async upsertUser(user: UpsertUser): Promise<User> {
+    const result = await db
+      .insert(users)
+      .values(user)
+      .onConflictDoUpdate({
+        target: users.id,
+        set: {
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          profileImageUrl: user.profileImageUrl,
+          role: user.role,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return result[0]!;
+  }
+
+  // ==================== Vendors ====================
+  async getVendor(id: number): Promise<Vendor | undefined> {
+    const result = await db.select().from(vendors).where(eq(vendors.id, id));
+    return result[0];
+  }
+
+  async getVendorByUserId(userId: string): Promise<Vendor | undefined> {
+    const result = await db.select().from(vendors).where(eq(vendors.userId, userId));
+    return result[0];
+  }
+
+  async listVendors(filters?: { status?: string }): Promise<Vendor[]> {
+    let query = db.select().from(vendors);
+    if (filters?.status) {
+      query = query.where(eq(vendors.status, filters.status)) as any;
+    }
+    return query;
+  }
+
+  async createVendor(vendor: InsertVendor): Promise<Vendor> {
+    const result = await db.insert(vendors).values(vendor).returning();
+    return result[0]!;
+  }
+
+  async updateVendor(id: number, vendor: Partial<InsertVendor>): Promise<Vendor | undefined> {
+    const result = await db
+      .update(vendors)
+      .set({ ...vendor, updatedAt: new Date() })
+      .where(eq(vendors.id, id))
+      .returning();
+    return result[0];
+  }
+
+  // ==================== Lots ====================
+  async getLot(id: number): Promise<Lot | undefined> {
+    const result = await db.select().from(lots).where(eq(lots.id, id));
+    return result[0];
+  }
+
+  async listLotsByVendor(vendorId: number): Promise<Lot[]> {
+    return db.select().from(lots).where(eq(lots.vendorId, vendorId)).orderBy(desc(lots.createdAt));
+  }
+
+  async listAllLots(filters?: { status?: string }): Promise<Lot[]> {
+    let query = db.select().from(lots).orderBy(desc(lots.createdAt));
+    if (filters?.status) {
+      query = query.where(eq(lots.status, filters.status)) as any;
+    }
+    return query;
+  }
+
+  async listRecentLots(limit: number = 10): Promise<Lot[]> {
+    return db.select().from(lots).orderBy(desc(lots.createdAt)).limit(limit);
+  }
+
+  async createLot(lot: InsertLot): Promise<Lot> {
+    const result = await db.insert(lots).values(lot).returning();
+    return result[0]!;
+  }
+
+  async updateLot(id: number, lot: Partial<InsertLot>): Promise<Lot | undefined> {
+    const result = await db
+      .update(lots)
+      .set({ ...lot, updatedAt: new Date() })
+      .where(eq(lots.id, id))
+      .returning();
+    return result[0];
+  }
+
+  // ==================== Contracts ====================
+  async getContract(id: number): Promise<Contract | undefined> {
+    const result = await db.select().from(contracts).where(eq(contracts.id, id));
+    return result[0];
+  }
+
+  async listContractsByVendor(vendorId: number): Promise<Contract[]> {
+    return db.select().from(contracts).where(eq(contracts.vendorId, vendorId)).orderBy(desc(contracts.createdAt));
+  }
+
+  async createContract(contract: InsertContract): Promise<Contract> {
+    const result = await db.insert(contracts).values(contract).returning();
+    return result[0]!;
+  }
+
+  async updateContract(id: number, contract: Partial<InsertContract>): Promise<Contract | undefined> {
+    const result = await db
+      .update(contracts)
+      .set({ ...contract, updatedAt: new Date() })
+      .where(eq(contracts.id, id))
+      .returning();
+    return result[0];
+  }
+
+  // ==================== Invoices ====================
+  async getInvoice(id: number): Promise<Invoice | undefined> {
+    const result = await db.select().from(invoices).where(eq(invoices.id, id));
+    return result[0];
+  }
+
+  async listInvoicesByVendor(vendorId: number): Promise<Invoice[]> {
+    return db.select().from(invoices).where(eq(invoices.vendorId, vendorId)).orderBy(desc(invoices.createdAt));
+  }
+
+  async createInvoice(invoice: InsertInvoice): Promise<Invoice> {
+    const result = await db.insert(invoices).values(invoice).returning();
+    return result[0]!;
+  }
+
+  async updateInvoice(id: number, invoice: Partial<InsertInvoice>): Promise<Invoice | undefined> {
+    const result = await db
+      .update(invoices)
+      .set(invoice)
+      .where(eq(invoices.id, id))
+      .returning();
+    return result[0];
+  }
+
+  // ==================== Test Results ====================
+  async getTestResult(id: number): Promise<TestResult | undefined> {
+    const result = await db.select().from(testResults).where(eq(testResults.id, id));
+    return result[0];
+  }
+
+  async listTestResultsByLot(lotId: number): Promise<TestResult[]> {
+    return db.select().from(testResults).where(eq(testResults.lotId, lotId)).orderBy(desc(testResults.testedAt));
+  }
+
+  async createTestResult(result: InsertTestResult): Promise<TestResult> {
+    const dbResult = await db.insert(testResults).values(result).returning();
+    return dbResult[0]!;
+  }
+
+  // ==================== Grades ====================
+  async getGradeByLot(lotId: number): Promise<Grade | undefined> {
+    const result = await db.select().from(grades).where(eq(grades.lotId, lotId));
+    return result[0];
+  }
+
+  async createGrade(grade: InsertGrade): Promise<Grade> {
+    const result = await db.insert(grades).values(grade).returning();
+    return result[0]!;
+  }
+
+  // ==================== CoQ ====================
+  async getCoQByLot(lotId: number): Promise<CoQ | undefined> {
+    const result = await db.select().from(coqs).where(eq(coqs.lotId, lotId));
+    return result[0];
+  }
+
+  async createCoQ(coq: InsertCoQ): Promise<CoQ> {
+    const result = await db.insert(coqs).values(coq).returning();
+    return result[0]!;
+  }
+
+  // ==================== Routes ====================
+  async getRoute(id: number): Promise<Route | undefined> {
+    const result = await db.select().from(routes).where(eq(routes.id, id));
+    return result[0];
+  }
+
+  async listRoutes(filters?: { status?: string }): Promise<Route[]> {
+    let query = db.select().from(routes).orderBy(desc(routes.createdAt));
+    if (filters?.status) {
+      query = query.where(eq(routes.status, filters.status)) as any;
+    }
+    return query;
+  }
+
+  async createRoute(route: InsertRoute): Promise<Route> {
+    const result = await db.insert(routes).values(route).returning();
+    return result[0]!;
+  }
+
+  async updateRoute(id: number, route: Partial<InsertRoute>): Promise<Route | undefined> {
+    const result = await db
+      .update(routes)
+      .set(route)
+      .where(eq(routes.id, id))
+      .returning();
+    return result[0];
+  }
+
+  // ==================== Inventory Bins ====================
+  async getBin(id: number): Promise<InventoryBin | undefined> {
+    const result = await db.select().from(inventoryBins).where(eq(inventoryBins.id, id));
+    return result[0];
+  }
+
+  async listBins(filters?: { hubId?: string; grade?: string }): Promise<InventoryBin[]> {
+    let query = db.select().from(inventoryBins);
+    const conditions = [];
+    if (filters?.hubId) {
+      conditions.push(eq(inventoryBins.hubId, filters.hubId));
+    }
+    if (filters?.grade) {
+      conditions.push(eq(inventoryBins.grade, filters.grade));
+    }
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions)) as any;
+    }
+    return query;
+  }
+
+  async createBin(bin: InsertInventoryBin): Promise<InventoryBin> {
+    const result = await db.insert(inventoryBins).values(bin).returning();
+    return result[0]!;
+  }
+
+  async updateBin(id: number, bin: Partial<InsertInventoryBin>): Promise<InventoryBin | undefined> {
+    const result = await db
+      .update(inventoryBins)
+      .set({ ...bin, lastUpdated: new Date() })
+      .where(eq(inventoryBins.id, id))
+      .returning();
+    return result[0];
+  }
+
+  // ==================== Dispatches ====================
+  async getDispatch(id: number): Promise<Dispatch | undefined> {
+    const result = await db.select().from(dispatches).where(eq(dispatches.id, id));
+    return result[0];
+  }
+
+  async listDispatches(filters?: { status?: string }): Promise<Dispatch[]> {
+    let query = db.select().from(dispatches).orderBy(desc(dispatches.createdAt));
+    if (filters?.status) {
+      query = query.where(eq(dispatches.status, filters.status)) as any;
+    }
+    return query;
+  }
+
+  async createDispatch(dispatch: InsertDispatch): Promise<Dispatch> {
+    const result = await db.insert(dispatches).values(dispatch).returning();
+    return result[0]!;
+  }
+
+  async updateDispatch(id: number, dispatch: Partial<InsertDispatch>): Promise<Dispatch | undefined> {
+    const result = await db
+      .update(dispatches)
+      .set(dispatch)
+      .where(eq(dispatches.id, id))
+      .returning();
+    return result[0];
+  }
+
+  // ==================== Incidents ====================
+  async getIncident(id: number): Promise<Incident | undefined> {
+    const result = await db.select().from(incidents).where(eq(incidents.id, id));
+    return result[0];
+  }
+
+  async listIncidents(filters?: { status?: string; severity?: string }): Promise<Incident[]> {
+    let query = db.select().from(incidents).orderBy(desc(incidents.reportedAt));
+    const conditions = [];
+    if (filters?.status) {
+      conditions.push(eq(incidents.status, filters.status));
+    }
+    if (filters?.severity) {
+      conditions.push(eq(incidents.severity, filters.severity));
+    }
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions)) as any;
+    }
+    return query;
+  }
+
+  async createIncident(incident: InsertIncident): Promise<Incident> {
+    const result = await db.insert(incidents).values(incident).returning();
+    return result[0]!;
+  }
+
+  async updateIncident(id: number, incident: Partial<InsertIncident>): Promise<Incident | undefined> {
+    const result = await db
+      .update(incidents)
+      .set(incident)
+      .where(eq(incidents.id, id))
+      .returning();
+    return result[0];
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DbStorage();
