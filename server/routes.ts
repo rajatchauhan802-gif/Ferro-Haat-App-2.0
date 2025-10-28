@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { setupAuth, isAuthenticated } from "./replitAuth";
 import { insertLotSchema, insertVendorSchema, insertContractSchema, insertInvoiceSchema, insertTestResultSchema, insertGradeSchema, insertRouteSchema, insertInventoryBinSchema, insertDispatchSchema, insertIncidentSchema } from "@shared/schema";
 import { z } from "zod";
 import type { User } from "@shared/schema";
@@ -41,25 +42,37 @@ const updateIncidentSchema = insertIncidentSchema.omit({
 }).partial();
 
 // Helper to get user from session
-function getUser(req: any): User | undefined {
-  return req.user;
+async function getUser(req: any): Promise<User | undefined> {
+  if (!req.user?.claims?.sub) {
+    return undefined;
+  }
+  const userId = req.user.claims.sub;
+  return await storage.getUser(userId);
 }
 
 // Helper for authorization
-function requireRole(req: any, allowedRoles: string[]): boolean {
-  const user = getUser(req);
-  return user && allowedRoles.includes(user.role);
+async function requireRole(req: any, allowedRoles: string[]): Promise<boolean> {
+  const user = await getUser(req);
+  return user !== undefined && allowedRoles.includes(user.role);
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Setup authentication first
+  await setupAuth(app);
+  
   // ==================== Authentication ====================
   
-  app.get("/api/auth/user", (req, res) => {
-    const user = getUser(req);
-    if (!user) {
-      return res.status(401).json({ error: "Not authenticated" });
+  app.get("/api/auth/user", isAuthenticated, async (req, res) => {
+    try {
+      const userId = (req.user as any).claims.sub;
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      res.json(user);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch user" });
     }
-    res.json(user);
   });
 
   // ==================== Vendors ====================
