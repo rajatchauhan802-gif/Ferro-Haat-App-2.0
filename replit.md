@@ -163,7 +163,7 @@ Following Material Design 3 principles with industrial color scheme:
    - Zod validation for all requests
 
 ### 🔄 In Progress
-1. Frontend-backend integration
+1. Advanced feature implementation (IoT, GPS, ML)
 
 ### 📋 To Do
 1. End-to-end testing
@@ -259,4 +259,14 @@ None specified yet.
   - Vendor data isolation enforced across all endpoints
   - Role-based authorization on all privileged operations
   - All storage operations wrapped in try/catch blocks
+  - Vendor self-registration with role validation and duplicate prevention
 - **Database**: PostgreSQL schema pushed successfully with 11 tables and full relations
+- **Analytics Implementation**: Real-time calculations from database
+  - Monthly volume, active suppliers, grade distribution (90-day rolling)
+  - Hub statistics (gate-in, QA pending, inventory, dispatches)
+  - Control tower statistics (vendors, lots, routes, grade metrics)
+  - Logistics cost per tonne from route optimization data
+- **Vendor Onboarding**: Complete self-service registration flow
+  - VENDOR-only access with client and server guards
+  - Automatic redirect to onboarding for new vendors
+  - Duplicate profile prevention
