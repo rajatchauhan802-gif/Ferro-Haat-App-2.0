@@ -8,6 +8,7 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { useAuth } from "@/hooks/useAuth";
 import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
+import VendorOnboarding from "@/pages/vendor-onboarding";
 import VendorDashboard from "@/pages/vendor-dashboard";
 import Lots from "@/pages/lots";
 import LotDetails from "@/pages/lot-details";
@@ -47,14 +48,22 @@ function Router() {
         <Route path="/" component={Landing} />
       ) : (
         <>
+          {/* Vendor onboarding */}
+          <Route path="/onboarding" component={VendorOnboarding} />
+
           {/* Vendor routes */}
+          <Route path="/vendor">
+            <RoleGuard allowedRoles={["VENDOR"]}>
+              <VendorDashboard />
+            </RoleGuard>
+          </Route>
           <Route path="/">
             {user?.role === "HUB_OPERATOR" || user?.role === "QA_STAFF" ? (
               <Redirect to="/hub" />
             ) : user?.role === "CONTROL_TOWER" || user?.role === "ADMIN" ? (
               <Redirect to="/control" />
             ) : (
-              <VendorDashboard />
+              <Redirect to="/vendor" />
             )}
           </Route>
           <Route path="/lots" component={Lots} />

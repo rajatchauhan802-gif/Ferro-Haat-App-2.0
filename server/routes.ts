@@ -95,6 +95,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/vendor/register", async (req, res) => {
+    const user = await getUser(req);
+    if (!user) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+
+    // Only vendors can register vendor profiles
+    if (user.role !== "VENDOR") {
+      return res.status(403).json({ error: "Only users with VENDOR role can register vendor profiles" });
+    }
+
+    try {
+      // Check if vendor profile already exists
+      const existingVendor = await storage.getVendorByUserId(user.id);
+      if (existingVendor) {
+        return res.status(400).json({ error: "Vendor profile already exists" });
+      }
+
+      // Create vendor registration schema without userId requirement
+      const registerSchema = insertVendorSchema.omit({ userId: true });
+      const validatedData = registerSchema.parse(req.body);
+      
+      const vendor = await storage.createVendor({
+        ...validatedData,
+        userId: user.id,
+      });
+      
+      res.status(201).json(vendor);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create vendor profile" });
+    }
+  });
+
   app.get("/api/vendors", async (req, res) => {
     if (!(await requireRole(req, ["CONTROL_TOWER", "ADMIN"]))) {
       return res.status(403).json({ error: "Insufficient permissions" });

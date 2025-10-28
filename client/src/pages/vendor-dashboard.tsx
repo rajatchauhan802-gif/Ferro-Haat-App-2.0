@@ -3,20 +3,26 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Package, TrendingUp, DollarSign, Award, Plus } from "lucide-react";
-import { Link } from "wouter";
+import { Link, Redirect } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import type { Vendor, Lot } from "@shared/schema";
 
 export default function VendorDashboard() {
   const { user } = useAuth();
 
-  const { data: vendor, isLoading: vendorLoading } = useQuery<Vendor>({
+  const { data: vendor, isLoading: vendorLoading, error } = useQuery<Vendor>({
     queryKey: ["/api/vendor/me"],
+    retry: false,
   });
 
   const { data: recentLots = [], isLoading: lotsLoading } = useQuery<Lot[]>({
     queryKey: ["/api/lots/recent"],
   });
+
+  // Redirect to onboarding if vendor profile doesn't exist
+  if (!vendorLoading && (error || !vendor)) {
+    return <Redirect to="/onboarding" />;
+  }
 
   const getTierColor = (tier: string) => {
     const colors = {
