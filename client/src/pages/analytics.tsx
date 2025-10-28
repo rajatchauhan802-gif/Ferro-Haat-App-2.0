@@ -2,8 +2,20 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { BarChart3, TrendingUp, Package, Award } from "lucide-react";
 
+interface AnalyticsData {
+  monthlyVolume: number;
+  avgGradeA: number;
+  activeSuppliers: number;
+  logisticsCost: number;
+  gradeDistribution: {
+    A: number;
+    B: number;
+    C: number;
+  };
+}
+
 export default function Analytics() {
-  const { data: analytics, isLoading } = useQuery({
+  const { data: analytics, isLoading } = useQuery<AnalyticsData>({
     queryKey: ["/api/analytics"],
   });
 

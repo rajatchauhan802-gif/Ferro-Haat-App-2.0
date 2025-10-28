@@ -108,6 +108,33 @@ export interface IStorage {
   listIncidents(filters?: { status?: string; severity?: string }): Promise<Incident[]>;
   createIncident(incident: InsertIncident): Promise<Incident>;
   updateIncident(id: number, incident: Partial<InsertIncident>): Promise<Incident | undefined>;
+
+  // Analytics
+  getAnalytics(): Promise<{
+    monthlyVolume: number;
+    avgGradeA: number;
+    activeSuppliers: number;
+    logisticsCost: number;
+    gradeDistribution: {
+      A: number;
+      B: number;
+      C: number;
+    };
+  }>;
+
+  getHubStats(): Promise<{
+    gateInToday: number;
+    qaPending: number;
+    inventoryCount: number;
+    dispatchReady: number;
+  }>;
+
+  getControlStats(): Promise<{
+    totalVendors: number;
+    totalLots: number;
+    activeRoutes: number;
+    gradeAPercent: number;
+  }>;
 }
 
 export class DbStorage implements IStorage {
@@ -419,6 +446,174 @@ export class DbStorage implements IStorage {
       .where(eq(incidents.id, id))
       .returning();
     return result[0];
+  }
+
+  // ==================== Analytics ====================
+  async getAnalytics() {
+    // Get current month start
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    // Get last 90 days for grade calculations
+    const ninetyDaysAgo = new Date();
+    ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
+
+    // Calculate monthly volume (sum of lot actual weights this month in MT)
+    const monthlyVolumeResult = await db
+      .select({ total: sql<number>`COALESCE(SUM(${lots.actualWeight}), 0) / 1000` })
+      .from(lots)
+      .where(sql`${lots.createdAt} >= ${monthStart}`);
+    const monthlyVolume = Number(monthlyVolumeResult[0]?.total || 0);
+
+    // Calculate active suppliers (vendors with lots this month)
+    const activeSuppliersResult = await db
+      .select({ count: sql<number>`COUNT(DISTINCT ${lots.vendorId})` })
+      .from(lots)
+      .where(sql`${lots.createdAt} >= ${monthStart}`);
+    const activeSuppliers = Number(activeSuppliersResult[0]?.count || 0);
+
+    // Calculate grade distribution for last 90 days
+    const gradeCountsResult = await db
+      .select({
+        grade: grades.grade,
+        count: sql<number>`COUNT(*)`
+      })
+      .from(grades)
+      .where(sql`${grades.timestamp} >= ${ninetyDaysAgo}`)
+      .groupBy(grades.grade);
+
+    const gradeCounts = gradeCountsResult.reduce((acc, row) => {
+      acc[row.grade as 'A' | 'B' | 'C'] = Number(row.count);
+      return acc;
+    }, { A: 0, B: 0, C: 0 } as Record<'A' | 'B' | 'C', number>);
+
+    const totalGraded = gradeCounts.A + gradeCounts.B + gradeCounts.C;
+    const gradeDistribution = totalGraded > 0 ? {
+      A: Number(((gradeCounts.A / totalGraded) * 100).toFixed(1)),
+      B: Number(((gradeCounts.B / totalGraded) * 100).toFixed(1)),
+      C: Number(((gradeCounts.C / totalGraded) * 100).toFixed(1)),
+    } : { A: 0, B: 0, C: 0 };
+
+    const avgGradeA = gradeDistribution.A;
+
+    // Calculate logistics cost from route optimization data (this month)
+    // Note: Routes store optimization as JSON with fuelEstimate
+    const routesThisMonth = await db
+      .select({ optimization: routes.optimization })
+      .from(routes)
+      .where(sql`${routes.date} >= ${monthStart}`);
+    
+    let totalRouteCost = 0;
+    routesThisMonth.forEach((route) => {
+      const opt = route.optimization as any;
+      if (opt?.fuelEstimate) {
+        totalRouteCost += Number(opt.fuelEstimate) * 100; // Convert liters to cost at ₹100/liter
+      }
+    });
+    
+    const logisticsCost = monthlyVolume > 0 ? Math.round(totalRouteCost / monthlyVolume) : 0;
+
+    return {
+      monthlyVolume,
+      avgGradeA,
+      activeSuppliers,
+      logisticsCost,
+      gradeDistribution,
+    };
+  }
+
+  async getHubStats() {
+    // Get today's start
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    // Gate-in today (lots with status "Gate In" updated today)
+    const gateInTodayResult = await db
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(lots)
+      .where(and(
+        eq(lots.status, 'Gate In'),
+        sql`${lots.updatedAt} >= ${todayStart}`
+      ));
+    const gateInToday = Number(gateInTodayResult[0]?.count || 0);
+
+    // QA pending (lots with status "QA In Progress")
+    const qaPendingResult = await db
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(lots)
+      .where(eq(lots.status, 'QA In Progress'));
+    const qaPending = Number(qaPendingResult[0]?.count || 0);
+
+    // Inventory count (total number of bins with quantity > 0)
+    const inventoryCountResult = await db
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(inventoryBins)
+      .where(sql`${inventoryBins.quantity} > 0`);
+    const inventoryCount = Number(inventoryCountResult[0]?.count || 0);
+
+    // Dispatch ready (dispatches with status "Pending")
+    const dispatchReadyResult = await db
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(dispatches)
+      .where(eq(dispatches.status, 'Pending'));
+    const dispatchReady = Number(dispatchReadyResult[0]?.count || 0);
+
+    return {
+      gateInToday,
+      qaPending,
+      inventoryCount,
+      dispatchReady,
+    };
+  }
+
+  async getControlStats() {
+    // Total vendors (active vendors)
+    const totalVendorsResult = await db
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(vendors)
+      .where(eq(vendors.status, 'ACTIVE'));
+    const totalVendors = Number(totalVendorsResult[0]?.count || 0);
+
+    // Total lots
+    const totalLotsResult = await db
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(lots);
+    const totalLots = Number(totalLotsResult[0]?.count || 0);
+
+    // Active routes (routes with status "In Progress")
+    const activeRoutesResult = await db
+      .select({ count: sql<number>`COUNT(*)` })
+      .from(routes)
+      .where(eq(routes.status, 'In Progress'));
+    const activeRoutes = Number(activeRoutesResult[0]?.count || 0);
+
+    // Grade A percent (last 90 days)
+    const ninetyDaysAgo = new Date();
+    ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
+
+    const gradeCountsResult = await db
+      .select({
+        grade: grades.grade,
+        count: sql<number>`COUNT(*)`
+      })
+      .from(grades)
+      .where(sql`${grades.timestamp} >= ${ninetyDaysAgo}`)
+      .groupBy(grades.grade);
+
+    const gradeCounts = gradeCountsResult.reduce((acc, row) => {
+      acc[row.grade as 'A' | 'B' | 'C'] = Number(row.count);
+      return acc;
+    }, { A: 0, B: 0, C: 0 } as Record<'A' | 'B' | 'C', number>);
+
+    const totalGraded = gradeCounts.A + gradeCounts.B + gradeCounts.C;
+    const gradeAPercent = totalGraded > 0 ? Number(((gradeCounts.A / totalGraded) * 100).toFixed(1)) : 0;
+
+    return {
+      totalVendors,
+      totalLots,
+      activeRoutes,
+      gradeAPercent,
+    };
   }
 }
 

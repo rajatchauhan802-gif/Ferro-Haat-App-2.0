@@ -732,18 +732,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
-    // Mock analytics data - would be computed from actual data
-    res.json({
-      monthlyVolume: 45000,
-      avgGradeA: 65.2,
-      activeSuppliers: 127,
-      logisticsCost: 2850000,
-      gradeDistribution: {
-        gradeA: 65.2,
-        gradeB: 25.8,
-        gradeC: 9.0,
-      },
-    });
+    try {
+      const analytics = await storage.getAnalytics();
+      res.json(analytics);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch analytics" });
+    }
   });
 
   app.get("/api/hub/stats", async (req, res) => {
@@ -751,12 +745,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
-    res.json({
-      gateInToday: 8,
-      qaPending: 5,
-      inventoryCount: 12,
-      dispatchReady: 3,
-    });
+    try {
+      const stats = await storage.getHubStats();
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch hub stats" });
+    }
   });
 
   app.get("/api/control/stats", async (req, res) => {
@@ -764,12 +758,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.status(403).json({ error: "Insufficient permissions" });
     }
 
-    res.json({
-      totalVendors: 127,
-      totalLots: 1543,
-      activeRoutes: 18,
-      gradeAPercent: 65.2,
-    });
+    try {
+      const stats = await storage.getControlStats();
+      res.json(stats);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch control stats" });
+    }
   });
 
   // ==================== Incidents ====================
