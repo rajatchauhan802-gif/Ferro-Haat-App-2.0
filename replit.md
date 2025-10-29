@@ -251,6 +251,20 @@ Following Material Design 3 principles with industrial color scheme:
 None specified yet.
 
 ## Recent Changes
+**2025-10-29**: 
+- **Route Optimization Feature Complete**: 
+  - Nearest-neighbor algorithm with Haversine distance calculation
+  - Vehicle capacity handling (default 20 tonnes) with multi-trip support
+  - Backhaul matching for cost savings on return trips
+  - Comprehensive metrics: distance, fuel, cost, duration, carbon emissions, cost per tonne
+  - Full UI with lot selection, optimization visualization, and route sequence display
+  - End-to-end tested with verified metrics and capacity warnings
+- **Critical Bug Fixes**:
+  - **OIDC Role Persistence**: Fixed `server/replitAuth.ts` to store role claim from OIDC in database (previously all users defaulted to VENDOR)
+  - **/onboarding Route Protection**: Added RoleGuard allowing only VENDOR role users to access onboarding page
+  - **Status Case Mismatch**: Fixed route optimizer to filter for 'SCHEDULED' (uppercase) matching database convention
+- **Testing**: Complete E2E test coverage for route optimization with CONTROL_TOWER authentication
+
 **2025-10-28**: 
 - **Frontend Complete**: 18 pages with role-based access control, Material Design 3 styling, Object Storage integration
 - **Backend Complete**: 40+ secure REST API endpoints with comprehensive validation and error handling
