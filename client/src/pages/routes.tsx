@@ -51,7 +51,7 @@ export default function Routes() {
   });
 
   // Filter lots that are ready for pickup (scheduled status)
-  const scheduledLots = lots.filter(lot => lot.status === 'Scheduled');
+  const scheduledLots = lots.filter(lot => lot.status === 'SCHEDULED');
 
   const optimizeMutation = useMutation({
     mutationFn: async () => {

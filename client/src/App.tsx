@@ -49,7 +49,11 @@ function Router() {
       ) : (
         <>
           {/* Vendor onboarding */}
-          <Route path="/onboarding" component={VendorOnboarding} />
+          <Route path="/onboarding">
+            <RoleGuard allowedRoles={["VENDOR"]}>
+              <VendorOnboarding />
+            </RoleGuard>
+          </Route>
 
           {/* Vendor routes */}
           <Route path="/vendor">
