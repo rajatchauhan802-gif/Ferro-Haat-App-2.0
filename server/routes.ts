@@ -5,6 +5,7 @@ import { setupAuth, isAuthenticated } from "./replitAuth";
 import { insertLotSchema, insertVendorSchema, insertContractSchema, insertInvoiceSchema, insertTestResultSchema, insertGradeSchema, insertRouteSchema, insertInventoryBinSchema, insertDispatchSchema, insertIncidentSchema } from "@shared/schema";
 import { z } from "zod";
 import type { User } from "@shared/schema";
+import { optimizeRoute, geocodeAddress, type RouteStop, type VehicleConstraints } from "./routeOptimizer";
 
 // Create partial schemas for PATCH endpoints, omitting immutable fields
 const updateVendorSchema = insertVendorSchema.omit({
@@ -607,6 +608,75 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Validation failed", details: error.errors });
       }
       res.status(500).json({ error: "Failed to update route" });
+    }
+  });
+
+  // Route Optimization
+  app.post("/api/routes/optimize", async (req, res) => {
+    if (!(await requireRole(req, ["CONTROL_TOWER", "ADMIN"]))) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const schema = z.object({
+        hubLocation: z.object({
+          lat: z.number(),
+          lng: z.number(),
+          address: z.string(),
+        }),
+        lotIds: z.array(z.number()),
+        vehicle: z.object({
+          maxCapacityKg: z.number().default(10000),
+          avgSpeedKmh: z.number().default(40),
+          fuelEfficiencyKmPerLiter: z.number().default(5),
+          costPerKm: z.number().default(15),
+        }).optional(),
+      });
+
+      const { hubLocation, lotIds, vehicle } = schema.parse(req.body);
+
+      // Default vehicle constraints if not provided
+      const vehicleConstraints: VehicleConstraints = vehicle || {
+        maxCapacityKg: 10000, // 10 tonnes
+        avgSpeedKmh: 40,
+        fuelEfficiencyKmPerLiter: 5,
+        costPerKm: 15,
+      };
+
+      // Fetch lots and vendors
+      const pickupStops: RouteStop[] = [];
+      
+      for (const lotId of lotIds) {
+        const lot = await storage.getLot(lotId);
+        if (!lot) continue;
+
+        const vendor = await storage.getVendor(lot.vendorId);
+        if (!vendor) continue;
+
+        // Get vendor location from address
+        const address = vendor.address as any;
+        const vendorAddress = `${address.line1 || ''}, ${address.city || ''}, ${address.state || ''}`;
+        const location = geocodeAddress(vendorAddress);
+
+        pickupStops.push({
+          type: 'PICKUP',
+          location,
+          lotId: lot.id,
+          vendorId: vendor.id,
+          estimatedWeight: lot.estimatedWeight ? Number(lot.estimatedWeight) : 1000,
+        });
+      }
+
+      // Optimize route
+      const optimizedRoute = optimizeRoute(hubLocation, pickupStops, vehicleConstraints);
+
+      res.json(optimizedRoute);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Validation failed", details: error.errors });
+      }
+      console.error("Route optimization error:", error);
+      res.status(500).json({ error: "Failed to optimize route" });
     }
   });
 
