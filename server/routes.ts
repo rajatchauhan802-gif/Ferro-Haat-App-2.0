@@ -7,6 +7,7 @@ import { z } from "zod";
 import type { User } from "@shared/schema";
 import { optimizeRoute, geocodeAddress, type RouteStop, type VehicleConstraints } from "./routeOptimizer";
 import { calculateVendorMetrics, updateVendorReliability, recalculateAllVendorScores } from "./reliabilityScoring";
+import { calculateLotPricing, updateLotPricing, recalculateAllLotPricing, getCurrentIndices, updateMarketIndex, type IndexSource } from "./pricingEngine";
 
 // Create partial schemas for PATCH endpoints, omitting immutable fields
 const updateVendorSchema = insertVendorSchema.omit({
@@ -889,6 +890,149 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("[Reliability] Error recalculating all scores:", error);
       res.status(500).json({ error: "Failed to recalculate all vendor scores" });
+    }
+  });
+
+  // ==================== Auto-Pricing Engine ====================
+  
+  // Get price estimate for a specific lot
+  app.get("/api/lots/:id/pricing", async (req, res) => {
+    const user = await getUser(req);
+    if (!user) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+
+    try {
+      const lotId = parseInt(req.params.id);
+      
+      // Fetch lot to verify ownership for vendors
+      const lot = await storage.getLotById(lotId);
+      if (!lot) {
+        return res.status(404).json({ error: "Lot not found" });
+      }
+
+      // Vendors can only view their own lots
+      if (user.role === "VENDOR" && lot.vendorId !== user.vendorId) {
+        return res.status(403).json({ error: "Insufficient permissions" });
+      }
+
+      const pricing = await calculateLotPricing(lotId);
+      if (!pricing) {
+        return res.status(400).json({ error: "Cannot calculate pricing - lot may not have a contract" });
+      }
+
+      res.json(pricing);
+    } catch (error) {
+      console.error("[Pricing] Error calculating lot pricing:", error);
+      const errorMsg = error instanceof Error ? error.message : "Failed to calculate lot pricing";
+      
+      // Return 422 for validation errors, 500 for system errors
+      if (errorMsg.includes("has no weight") || errorMsg.includes("invalid weight") || 
+          errorMsg.includes("invalid indexLink") || errorMsg.includes("requires a valid fixed price")) {
+        return res.status(422).json({ error: errorMsg });
+      }
+      
+      res.status(500).json({ error: errorMsg });
+    }
+  });
+
+  // Recalculate and update price estimate for a specific lot
+  app.post("/api/lots/:id/pricing/recalculate", async (req, res) => {
+    if (!(await requireRole(req, ["CONTROL_TOWER", "ADMIN"]))) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const lotId = parseInt(req.params.id);
+      const pricing = await updateLotPricing(lotId);
+      
+      if (!pricing) {
+        return res.status(400).json({ error: "Cannot update pricing - lot may not have a contract" });
+      }
+
+      res.json({
+        message: "Lot pricing updated successfully",
+        pricing,
+      });
+    } catch (error) {
+      console.error("[Pricing] Error updating lot pricing:", error);
+      const errorMsg = error instanceof Error ? error.message : "Failed to update lot pricing";
+      
+      // Return 422 for validation errors, 500 for system errors
+      if (errorMsg.includes("has no weight") || errorMsg.includes("invalid weight") || 
+          errorMsg.includes("invalid indexLink") || errorMsg.includes("requires a valid fixed price")) {
+        return res.status(422).json({ error: errorMsg });
+      }
+      
+      res.status(500).json({ error: errorMsg });
+    }
+  });
+
+  // Recalculate pricing for all graded lots
+  app.post("/api/lots/pricing/recalculate-all", async (req, res) => {
+    if (!(await requireRole(req, ["CONTROL_TOWER", "ADMIN"]))) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const updatedCount = await recalculateAllLotPricing();
+      res.json({
+        message: "All lot pricing recalculated successfully",
+        lotsUpdated: updatedCount,
+      });
+    } catch (error) {
+      console.error("[Pricing] Error recalculating all lot pricing:", error);
+      res.status(500).json({ error: "Failed to recalculate all lot pricing" });
+    }
+  });
+
+  // Get current market indices
+  app.get("/api/pricing/indices", async (req, res) => {
+    if (!(await requireRole(req, ["CONTROL_TOWER", "ADMIN"]))) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const indices = getCurrentIndices();
+      res.json(indices);
+    } catch (error) {
+      console.error("[Pricing] Error fetching market indices:", error);
+      res.status(500).json({ error: "Failed to fetch market indices" });
+    }
+  });
+
+  // Update market index (in production, this would sync from external APIs)
+  app.post("/api/pricing/indices/:source", async (req, res) => {
+    if (!(await requireRole(req, ["ADMIN"]))) {
+      return res.status(403).json({ error: "Insufficient permissions - admin only" });
+    }
+
+    try {
+      const sourceStr = req.params.source.toUpperCase();
+      
+      // Validate source is not FIXED
+      if (sourceStr === "FIXED") {
+        return res.status(400).json({ 
+          error: "Cannot update FIXED index - fixed prices are set per-contract" 
+        });
+      }
+
+      const source = sourceStr as Exclude<IndexSource, "FIXED">;
+      const { price } = req.body;
+
+      if (!price || typeof price !== "number" || price <= 0) {
+        return res.status(400).json({ error: "Invalid price value" });
+      }
+
+      updateMarketIndex(source, price);
+      res.json({
+        message: `Updated ${source} index to ${price} INR/tonne`,
+        source,
+        price,
+      });
+    } catch (error) {
+      console.error("[Pricing] Error updating market index:", error);
+      res.status(500).json({ error: error instanceof Error ? error.message : "Failed to update market index" });
     }
   });
 

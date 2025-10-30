@@ -31,7 +31,7 @@ The platform follows Material Design 3 principles with an industrial color schem
 3.  **Quality Testing**: Chemistry analysis (Cu, Sn, Ni, Cr, Mo), bulk density, contaminant inspection, visual inspection, A/B/C/Rejected grade assignment based on spec-compliant thresholds, and Certificate of Quality (CoQ) generation.
 4.  **Route Optimization**: Pickup scheduling, route planning, driver/vehicle assignment, distance/cost tracking, nearest-neighbor algorithm with Haversine distance, vehicle capacity handling, and backhaul matching.
 5.  **Inventory Management**: Bin allocation by grade, FIFO tracking, capacity monitoring, and utilization metrics.
-6.  **Contract Management**: Support for Long-Term Agreements (LTA), Committed Delivery Contracts (CDC), spot purchases, index-linked pricing, quantity commitments, and payment terms by grade.
+6.  **Contract Management**: Support for Long-Term Agreements (LTA), Committed Delivery Contracts (CDC), spot purchases, index-linked pricing (ARGUS, PLATTS, CUSTOM), quantity commitments, and payment terms by grade. **Auto-Pricing Engine**: Dynamic pricing with index-linked rates, grade premiums/discounts (A: +10%, B: 0%, C: -15%), distance-based freight calculation with fuel surcharge, and Control Tower endpoints for price recalculation and market index updates.
 7.  **Invoice & Payment**: Automated invoice generation, escrow milestone tracking, and payment status tracking.
 8.  **Analytics Dashboard**: Monthly volume, grade distribution, supplier performance, logistics cost analysis, and source type distribution.
 9.  **Incident Management**: Tracking of quality issues, safety incidents, compliance violations with severity classification and resolution tracking.
@@ -41,6 +41,68 @@ The platform follows Material Design 3 principles with an industrial color schem
 -   **Data Isolation**: Vendor data isolation and ownership verification enforced.
 -   **Immutability**: Immutable foreign keys and critical fields are protected.
 -   **Testing Strategy**: Unit tests, integration tests for APIs, and E2E tests using Playwright with `data-testid` attributes.
+
+## Recent Changes
+**2025-10-30** (Continued):
+- **Auto-Pricing Engine Complete**:
+  - Dynamic pricing calculation based on contract index links (ARGUS, PLATTS, CUSTOM, FIXED)
+  - Current market indices: ARGUS: 24,500 INR/tonne, PLATTS: 24,200, CUSTOM: 25,000
+  - Grade-based premiums/discounts: Grade A +10%, B 0%, C -15%, Rejected -100%
+  - Distance-based freight calculation with tiered rates:
+    - 0-50km: 3.5 INR/km/tonne
+    - 51-150km: 3.2 INR/km/tonne
+    - 151-300km: 2.8 INR/km/tonne
+    - 300+km: 2.5 INR/km/tonne
+    - 15% fuel surcharge applied to all freight
+    - Minimum freight charge: 500 INR
+  - Pricing formula: (Base Rate + Grade Bonus) × Weight + Freight = Total Estimate
+  - API endpoints for Control Tower/Admin:
+    - GET /api/lots/:id/pricing - Calculate price estimate for lot
+    - POST /api/lots/:id/pricing/recalculate - Update lot with new pricing
+    - POST /api/lots/pricing/recalculate-all - Bulk recalculate all graded lots
+    - GET /api/pricing/indices - View current market indices
+    - POST /api/pricing/indices/:source - Update market index (Admin only)
+  - Implemented in `server/pricingEngine.ts` with full database integration
+  - Vendors can view pricing for their own lots, Control Tower can recalculate all
+
+- **Reliability Scoring Algorithm Complete**:
+  - Created comprehensive scoring system calculating vendor performance metrics
+  - Grade A Percentage: Tracks % of lots achieving Grade A (last 90 days)
+  - On-Time Delivery: Calculates % of pickups within requested time window
+  - Dispute Rate: Measures invoice disputes via payment-related incidents
+  - Safety Score: Tracks safety incidents with 10-point deduction per incident
+  - Overall Reliability Score: Weighted formula (40% grade + 30% on-time + 20% disputes + 10% safety)
+  - Automatic tier assignment: Platinum (90+/80% A), Gold (80+/60% A), Silver (70+/40% A), Bronze (below)
+  - API endpoints for Control Tower:
+    - GET /api/vendors/:id/reliability - View vendor metrics
+    - POST /api/vendors/:id/reliability/recalculate - Update single vendor
+    - POST /api/vendors/reliability/recalculate-all - Bulk update all vendors
+  - Implemented in `server/reliabilityScoring.ts` with full database integration
+  - All calculations based on 90-day rolling window for current performance
+
+**2025-10-30**: 
+- **Pickup Scheduler Feature Complete**:
+  - Added pickup scheduling to lot creation form (requestedDate, timeWindow, urgentPickup flag)
+  - Uses existing pickupSlot jsonb field for storage
+  - Date validation prevents past dates
+  - Time windows: MORNING (6-12), AFTERNOON (12-18), EVENING (18-21), FLEXIBLE
+  - Urgent pickup flag for priority routing
+  - Integrated into lot creation workflow
+- **Grade Simulator Complete**:
+  - Real-time chemistry-based grade preview before lot submission
+  - Implements spec-compliant thresholds (Cu ≤0.35%, Sn ≤0.04%, combined residuals ≤0.50% for Grade A)
+  - Price estimation based on contract grade bands
+  - Recommendation engine suggests lot submission worthiness
+  - Vendor-only access with comprehensive UI
+- **Rework Schema Added**:
+  - Added reworkHistory field to lots table (jsonb)
+  - Tracks Grade C lot reprocessing: timestamp, previousGrade, processingAction, newGrade, operatorId
+  - Foundation for quality improvement workflow
+  - QA UI implementation pending (next phase)
+- **Bug Fixes**:
+  - Fixed photo upload Response.json() handling
+  - Fixed lot creation decimal type validation (estimatedWeight as string)
+  - Fixed quality testing TypeScript errors
 
 ## External Dependencies
 -   **Database**: PostgreSQL (Neon)
