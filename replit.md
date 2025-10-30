@@ -26,7 +26,7 @@ The platform follows Material Design 3 principles with an industrial color schem
 - **Development Environment**: Replit.
 
 ### Feature Specifications
-1.  **Vendor Management**: KYC verification, automated reliability scoring (Grade A %, On-Time Delivery, Dispute Rate, Safety Score), and automatic tier classification (Bronze, Silver, Gold, Platinum).
+1.  **Vendor Management**: KYC verification, automated reliability scoring (Grade A %, On-Time Delivery, Dispute Rate, Safety Score), automatic tier classification (Bronze, Silver, Gold, Platinum), and **Training & SOP Tracking** (11 modules across Safety/Pre-processing/Quality/Compliance categories with prerequisite enforcement, expiry tracking, and compliance dashboard).
 2.  **Lot Management**: Lot creation with pre-processing checklist, pickup scheduler (date, time window, urgent flag), grade simulator & price estimator, photo/video upload, and status tracking. Includes a rework/upgrade path for Grade C lots.
 3.  **Quality Testing**: Chemistry analysis (Cu, Sn, Ni, Cr, Mo), bulk density, contaminant inspection, visual inspection, A/B/C/Rejected grade assignment based on spec-compliant thresholds, and Certificate of Quality (CoQ) generation.
 4.  **Route Optimization**: Pickup scheduling, route planning, driver/vehicle assignment, distance/cost tracking, nearest-neighbor algorithm with Haversine distance, vehicle capacity handling, and backhaul matching.
@@ -43,6 +43,34 @@ The platform follows Material Design 3 principles with an industrial color schem
 -   **Testing Strategy**: Unit tests, integration tests for APIs, and E2E tests using Playwright with `data-testid` attributes.
 
 ## Recent Changes
+**2025-10-30** (Continued):
+- **Training & SOP Tracking Complete**:
+  - 11 training modules defined across 4 categories:
+    - Safety: Basic Safety, Fire Safety, PPE Usage, Chemical Handling (4 modules)
+    - Pre-processing: Depollution, Segregation, Sizing SOPs (3 modules)
+    - Quality: Quality Standards, Grading Criteria (2 modules)
+    - Compliance: GST, Environmental Compliance (2 modules)
+  - Mandatory vs optional module classification
+  - Prerequisite enforcement (e.g., Fire Safety requires Basic Safety first)
+  - Automatic expiry tracking with configurable renewal periods:
+    - Safety modules: 180-365 day renewals
+    - SOP modules: No expiry (one-time completion)
+    - Compliance modules: 365 day renewals
+  - Comprehensive tracking:
+    - Overall completion percentage
+    - Mandatory completion percentage
+    - Expired modules list
+    - Missing mandatory modules
+    - Modules up for renewal (expiring within 30 days)
+  - API endpoints:
+    - GET /api/training/modules - List all or mandatory-only modules
+    - GET /api/vendors/:id/training - View vendor training status
+    - POST /api/vendors/:id/training/complete - Record completion (Control Tower only)
+    - GET /api/training/compliance - System-wide compliance overview
+  - Vendors can view their own training status
+  - Control Tower can record completions and view compliance dashboard
+  - Implemented in `server/trainingTracking.ts` with JSONB storage in vendors table
+
 **2025-10-30** (Continued):
 - **Auto-Pricing Engine Complete**:
   - Dynamic pricing calculation based on contract index links (ARGUS, PLATTS, CUSTOM, FIXED)

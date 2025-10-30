@@ -8,6 +8,7 @@ import type { User } from "@shared/schema";
 import { optimizeRoute, geocodeAddress, type RouteStop, type VehicleConstraints } from "./routeOptimizer";
 import { calculateVendorMetrics, updateVendorReliability, recalculateAllVendorScores } from "./reliabilityScoring";
 import { calculateLotPricing, updateLotPricing, recalculateAllLotPricing, getCurrentIndices, updateMarketIndex, type IndexSource } from "./pricingEngine";
+import { getAllModules, getMandatoryModules, getVendorTrainingStatus, recordTrainingCompletion, getAllVendorsTrainingStatus, type TrainingModuleType } from "./trainingTracking";
 
 // Create partial schemas for PATCH endpoints, omitting immutable fields
 const updateVendorSchema = insertVendorSchema.omit({
@@ -1033,6 +1034,114 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("[Pricing] Error updating market index:", error);
       res.status(500).json({ error: error instanceof Error ? error.message : "Failed to update market index" });
+    }
+  });
+
+  // ==================== Training & SOP Tracking ====================
+  
+  // Get all available training modules
+  app.get("/api/training/modules", async (req, res) => {
+    const user = await getUser(req);
+    if (!user) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+
+    try {
+      const { mandatoryOnly } = req.query;
+      const modules = mandatoryOnly === "true" ? getMandatoryModules() : getAllModules();
+      res.json(modules);
+    } catch (error) {
+      console.error("[Training] Error fetching modules:", error);
+      res.status(500).json({ error: "Failed to fetch training modules" });
+    }
+  });
+
+  // Get training status for a specific vendor
+  app.get("/api/vendors/:id/training", async (req, res) => {
+    const user = await getUser(req);
+    if (!user) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+
+    try {
+      const vendorId = parseInt(req.params.id);
+
+      // Vendors can only view their own training status
+      if (user.role === "VENDOR" && user.vendorId !== vendorId) {
+        return res.status(403).json({ error: "Insufficient permissions" });
+      }
+
+      const status = await getVendorTrainingStatus(vendorId);
+      res.json(status);
+    } catch (error) {
+      console.error("[Training] Error fetching vendor training status:", error);
+      const errorMsg = error instanceof Error ? error.message : "Failed to fetch training status";
+      
+      // Return 404 for vendor not found
+      if (errorMsg.includes("not found")) {
+        return res.status(404).json({ error: errorMsg });
+      }
+      
+      res.status(500).json({ error: errorMsg });
+    }
+  });
+
+  // Record training completion for a vendor
+  app.post("/api/vendors/:id/training/complete", async (req, res) => {
+    if (!(await requireRole(req, ["CONTROL_TOWER", "ADMIN"]))) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const vendorId = parseInt(req.params.id);
+      const { moduleId, score, certificateUrl } = req.body;
+      const user = await getUser(req);
+
+      if (!moduleId) {
+        return res.status(400).json({ error: "moduleId is required" });
+      }
+
+      if (!user) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const status = await recordTrainingCompletion(
+        vendorId,
+        moduleId as TrainingModuleType,
+        user.id,
+        score,
+        certificateUrl
+      );
+
+      res.json({
+        message: "Training completion recorded successfully",
+        status,
+      });
+    } catch (error) {
+      console.error("[Training] Error recording training completion:", error);
+      const errorMsg = error instanceof Error ? error.message : "Failed to record training completion";
+      
+      // Return 422 for validation errors (prerequisites not met, unknown module)
+      if (errorMsg.includes("prerequisite") || errorMsg.includes("Unknown training module")) {
+        return res.status(422).json({ error: errorMsg });
+      }
+      
+      res.status(500).json({ error: errorMsg });
+    }
+  });
+
+  // Get training compliance overview for all vendors (Control Tower dashboard)
+  app.get("/api/training/compliance", async (req, res) => {
+    if (!(await requireRole(req, ["CONTROL_TOWER", "ADMIN"]))) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const overview = await getAllVendorsTrainingStatus();
+      res.json(overview);
+    } catch (error) {
+      console.error("[Training] Error fetching compliance overview:", error);
+      res.status(500).json({ error: "Failed to fetch training compliance overview" });
     }
   });
 
