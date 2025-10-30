@@ -15,9 +15,9 @@ Comprehensive sample data has been populated across all platform features to dem
 | **Users** | 19 | 1 Admin, 2 Control Tower, 2 QA Staff, 2 Hub Operators, 12 Vendors |
 | **Vendors** | 12 | Evenly distributed: 3 Platinum, 3 Gold, 3 Silver, 3 Bronze |
 | **Contracts** | 12 | 6 LTA, 3 CDC, 3 SPOT with varied pricing models |
-| **Lots** | 34 | Across all vendors and material types |
-| **Grades** | 24 | 12 Grade A (50%), 7 Grade C (29%), 5 Rejected (21%) |
-| **Test Results** | 10 | Complete chemistry analysis data |
+| **Lots** | 34 | 33 graded, 1 in transit |
+| **Grades** | 33 | 12 Grade A (36.4%), 10 Grade B (30.3%), 7 Grade C (21.2%), 4 Rejected (12.1%) |
+| **Test Results** | 13 | Complete chemistry analysis with Grade A, B, C, and Rejected samples |
 
 ---
 
@@ -154,7 +154,7 @@ Comprehensive sample data has been populated across all platform features to dem
 
 ## Quality Test Results
 
-### Grade A Lots (12 lots - 50%)
+### Grade A Lots (12 lots - 36.4%)
 **Chemistry Characteristics:**
 - Cu: 0.28-0.34% (well within 0.35% limit)
 - Sn: 0.03-0.04% (well within 0.04% limit)
@@ -164,7 +164,17 @@ Comprehensive sample data has been populated across all platform features to dem
 
 **Vendors:** Primarily Platinum tier (Vendors 1, 2, 3) with some Gold tier
 
-### Grade C Lots (7 lots - 29%)
+### Grade B Lots (10 lots - 30.3%)
+**Chemistry Characteristics:**
+- Cu: 0.42-0.45% (acceptable, slightly above Grade A threshold)
+- Sn: 0.048-0.052% (acceptable, within Grade B limits)
+- Combined Residuals: 0.68-0.72% (within 0.75% limit)
+- Bulk Density: 2.72-2.78 t/m³
+- Contaminant Levels: MODERATE (5-10% total)
+
+**Vendors:** Mixed Gold/Silver tier (acceptable quality with minor defects)
+
+### Grade C Lots (7 lots - 21.2%)
 **Chemistry Characteristics:**
 - Cu: 0.58-0.62% (exceeds threshold)
 - Sn: 0.068-0.070% (exceeds threshold)
@@ -174,7 +184,7 @@ Comprehensive sample data has been populated across all platform features to dem
 
 **Vendors:** Mixed Gold/Silver/Bronze tier
 
-### REJECTED Lots (5 lots - 21%)
+### REJECTED Lots (4 lots - 12.1%)
 **Chemistry Characteristics:**
 - Cu: 0.82-0.85% (far exceeds limits)
 - Sn: 0.095-0.098% (far exceeds limits)
@@ -288,7 +298,7 @@ Comprehensive sample data has been populated across all platform features to dem
 
 ### 1. Dashboard Overview (Control Tower Login)
 - Monthly volume analytics
-- Grade distribution (50% A, 29% C, 21% Rejected)
+- Grade distribution (36% A, 30% B, 21% C, 12% Rejected)
 - Supplier performance by tier
 - Training compliance overview
 

@@ -24,14 +24,14 @@ INSERT INTO grades (lot_id, grade, rule_version, grading_criteria, grader_id, co
 INSERT INTO grades (lot_id, grade, rule_version, grading_criteria, grader_id, confidence) VALUES
 (3, 'B', 'v1.2.0', '{"cuMax": 0.50, "snMax": 0.06, "combinedResidualsMax": 0.75}'::jsonb, 'qa_001', 0.9240),
 (6, 'B', 'v1.2.0', '{"cuMax": 0.50, "snMax": 0.06, "combinedResidualsMax": 0.75}'::jsonb, 'qa_002', 0.9180),
+(9, 'B', 'v1.2.0', '{"cuMax": 0.50, "snMax": 0.06, "combinedResidualsMax": 0.75}'::jsonb, 'qa_001', 0.9050),
 (11, 'B', 'v1.2.0', '{"cuMax": 0.50, "snMax": 0.06, "combinedResidualsMax": 0.75}'::jsonb, 'qa_001', 0.9320),
 (14, 'B', 'v1.2.0', '{"cuMax": 0.50, "snMax": 0.06, "combinedResidualsMax": 0.75}'::jsonb, 'qa_002', 0.9110),
 (17, 'B', 'v1.2.0', '{"cuMax": 0.50, "snMax": 0.06, "combinedResidualsMax": 0.75}'::jsonb, 'qa_001', 0.9280),
 (25, 'B', 'v1.2.0', '{"cuMax": 0.50, "snMax": 0.06, "combinedResidualsMax": 0.75}'::jsonb, 'qa_002', 0.9150),
 (31, 'B', 'v1.2.0', '{"cuMax": 0.50, "snMax": 0.06, "combinedResidualsMax": 0.75}'::jsonb, 'qa_001', 0.9090),
 (32, 'B', 'v1.2.0', '{"cuMax": 0.50, "snMax": 0.06, "combinedResidualsMax": 0.75}'::jsonb, 'qa_002', 0.9220),
-(33, 'B', 'v1.2.0', '{"cuMax": 0.50, "snMax": 0.06, "combinedResidualsMax": 0.75}'::jsonb, 'qa_001', 0.9160),
-(25, 'B', 'v1.2.0', '{"cuMax": 0.50, "snMax": 0.06, "combinedResidualsMax": 0.75}'::jsonb, 'qa_001', 0.9050);
+(33, 'B', 'v1.2.0', '{"cuMax": 0.50, "snMax": 0.06, "combinedResidualsMax": 0.75}'::jsonb, 'qa_001', 0.9160);
 
 -- Grade C lots (7 lots - 20% of 34)
 INSERT INTO grades (lot_id, grade, rule_version, grading_criteria, grader_id, confidence) VALUES
@@ -43,13 +43,12 @@ INSERT INTO grades (lot_id, grade, rule_version, grading_criteria, grader_id, co
 (29, 'C', 'v1.2.0', '{"cuMax": 0.65, "snMax": 0.08, "combinedResidualsMax": 1.00}'::jsonb, 'qa_001', 0.8860),
 (30, 'C', 'v1.2.0', '{"cuMax": 0.65, "snMax": 0.08, "combinedResidualsMax": 1.00}'::jsonb, 'qa_002', 0.8790);
 
--- REJECTED lots (5 lots - 15% of 34)
+-- REJECTED lots (4 lots - 12% of 34)
 INSERT INTO grades (lot_id, grade, rule_version, grading_criteria, grader_id, confidence) VALUES
 (20, 'REJECTED', 'v1.2.0', '{"cuMax": 0.35, "snMax": 0.04, "combinedResidualsMax": 0.50, "reason": "Exceeds limits"}'::jsonb, 'qa_001', 0.9950),
 (21, 'REJECTED', 'v1.2.0', '{"cuMax": 0.35, "snMax": 0.04, "combinedResidualsMax": 0.50, "reason": "Exceeds limits"}'::jsonb, 'qa_002', 0.9920),
 (24, 'REJECTED', 'v1.2.0', '{"cuMax": 0.35, "snMax": 0.04, "combinedResidualsMax": 0.50, "reason": "Exceeds limits"}'::jsonb, 'qa_001', 0.9970),
-(27, 'REJECTED', 'v1.2.0', '{"cuMax": 0.35, "snMax": 0.04, "combinedResidualsMax": 0.50, "reason": "Exceeds limits"}'::jsonb, 'qa_002', 0.9930),
-(31, 'REJECTED', 'v1.2.0', '{"cuMax": 0.35, "snMax": 0.04, "combinedResidualsMax": 0.50, "reason": "Exceeds limits"}'::jsonb, 'qa_001', 0.9940);
+(27, 'REJECTED', 'v1.2.0', '{"cuMax": 0.35, "snMax": 0.04, "combinedResidualsMax": 0.50, "reason": "Exceeds limits"}'::jsonb, 'qa_002', 0.9930);
 
 -- ============================================================================
 -- CREATE TEST RESULTS FOR GRADED LOTS
@@ -95,7 +94,13 @@ INSERT INTO test_results (lot_id, test_type, sample_plan, chemistry, physical_pr
   '{"bulkDensity": 2.78, "moisture": 1.5, "averageSize": 195}'::jsonb,
   '{"coatings": 4, "galvanized": 9, "paint": 6, "oil": 3, "plastic": 4, "rubber": 1, "nonMetals": 6}'::jsonb,
   '{"passed": true, "readingCPM": 20, "isotopesDetected": []}'::jsonb,
-  'qa_002', '2025-10-19 15:00:00');
+  'qa_002', '2025-10-19 15:00:00'),
+(11, 'LIBS', '{"sampleCount": 10, "samplePoints": ["standard"], "methodology": "SYSTEMATIC"}'::jsonb,
+  '{"Cu": 0.44, "Sn": 0.052, "Ni": 0.16, "Cr": 0.09, "Mo": 0.032, "combinedResiduals": 0.72}'::jsonb,
+  '{"bulkDensity": 2.72, "moisture": 1.4, "averageSize": 210}'::jsonb,
+  '{"coatings": 4, "galvanized": 10, "paint": 6, "oil": 3, "plastic": 4, "rubber": 2, "nonMetals": 7}'::jsonb,
+  '{"passed": true, "readingCPM": 19, "isotopesDetected": []}'::jsonb,
+  'qa_001', '2025-10-12 15:30:00');
 
 -- Grade C test results (Higher contaminants, borderline chemistry)
 INSERT INTO test_results (lot_id, test_type, sample_plan, chemistry, physical_properties, contaminants, radiation_check, operator_id, tested_at) VALUES
@@ -130,4 +135,8 @@ INSERT INTO test_results (lot_id, test_type, sample_plan, chemistry, physical_pr
 -- Summary
 SELECT 'Grades and Test Results Created!' as status,
   (SELECT COUNT(*) FROM grades) as total_grades,
-  (SELECT COUNT(*) FROM test_results) as total_test_results;
+  (SELECT COUNT(*) FROM test_results) as total_test_results,
+  (SELECT COUNT(*) FROM grades WHERE grade = 'A') as grade_a,
+  (SELECT COUNT(*) FROM grades WHERE grade = 'B') as grade_b,
+  (SELECT COUNT(*) FROM grades WHERE grade = 'C') as grade_c,
+  (SELECT COUNT(*) FROM grades WHERE grade = 'REJECTED') as grade_rejected;
