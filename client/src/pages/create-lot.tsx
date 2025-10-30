@@ -20,7 +20,10 @@ import type { UploadResult } from "@uppy/core";
 
 const createLotFormSchema = insertLotSchema.extend({
   sourceType: z.enum(["ELV", "C&D", "PROMPT", "LMS", "HMS", "OTHER"]),
-  estimatedWeight: z.coerce.number().min(1, "Weight must be greater than 0"),
+  estimatedWeight: z.string().refine((val) => {
+    const num = parseFloat(val);
+    return !isNaN(num) && num > 0;
+  }, "Weight must be greater than 0"),
   pickupSlot: z.object({
     requestedDate: z.string().optional(),
     requestedTimeWindow: z.enum(["MORNING", "AFTERNOON", "EVENING", "FLEXIBLE"]).optional(),
@@ -39,7 +42,7 @@ export default function CreateLot() {
     resolver: zodResolver(createLotFormSchema),
     defaultValues: {
       sourceType: "ELV",
-      estimatedWeight: 0,
+      estimatedWeight: "",
       preProcessingChecklist: {
         depolluted: false,
         segregated: false,
@@ -57,7 +60,9 @@ export default function CreateLot() {
 
   const createLotMutation = useMutation({
     mutationFn: async (data: CreateLotForm) => {
-      return await apiRequest("POST", "/api/lots", data);
+      const response = await apiRequest("POST", "/api/lots", data);
+      const result = await response.json();
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/lots"] });

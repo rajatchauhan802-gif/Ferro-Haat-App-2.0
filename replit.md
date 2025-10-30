@@ -88,15 +88,24 @@ Following Material Design 3 principles with industrial color scheme:
 
 ### 2. Lot Management
 - Lot creation with pre-processing checklist
+- **Pickup Scheduler**: Request timeslots (date, time window: MORNING/AFTERNOON/EVENING/FLEXIBLE, urgent flag)
+- **Grade Simulator & Price Estimator**: Preview expected grade and pricing before submission
 - Photo/video upload via Object Storage
 - Status tracking (Created → Scheduled → In Transit → Gate In → QA In Progress → Graded → Processed → Dispatched)
 - Quality grading with A/B/C classification
+- **Rework/Upgrade Path**: Grade C lots can be reprocessed and retested for grade improvement
 
 ### 3. Quality Testing
-- Chemistry analysis (Cu, Sn, Ni, Cr percentages)
+- Chemistry analysis (Cu, Sn, Ni, Cr, Mo percentages)
+- Bulk density measurement
+- Contaminant inspection (coatings, galvanized, paint, oil, plastic, rubber)
 - Visual inspection
-- A/B/C/Rejected grade assignment
+- A/B/C/Rejected grade assignment with spec-compliant thresholds:
+  - **Grade A**: Cu <0.06%, Sn <0.02%, combined <0.25%, density >85 lb/ft³, zero contaminants
+  - **Grade B**: Cu <0.15%, Sn <0.05%, combined <0.50%, density 70-85 lb/ft³
+  - **Grade C**: Cu <0.30%, Sn <0.08%, combined <0.60%, density 60-70 lb/ft³
 - Certificate of Quality (CoQ) generation
+- Rework tracking for grade improvement
 
 ### 4. Route Optimization
 - Pickup scheduling
@@ -145,8 +154,8 @@ Following Material Design 3 principles with industrial color scheme:
 2. **Database**: PostgreSQL schema with 11 tables (vendors, lots, contracts, invoices, quality tests, routes, inventory bins, dispatches, incidents, gate operations, analytics)
 3. **Design System**: Material Design 3 with industrial color scheme
 4. **Authentication**: Replit Auth (OIDC) with multi-role support
-5. **Frontend** (18 pages):
-   - Landing, vendor dashboard, lot management
+5. **Frontend** (19 pages):
+   - Landing, vendor dashboard, lot management, grade simulator
    - Hub dashboard, gate operations, QA, inventory, dispatches
    - Control tower, vendor management, routes, analytics, incidents
    - Role-based navigation sidebar
@@ -251,6 +260,35 @@ Following Material Design 3 principles with industrial color scheme:
 None specified yet.
 
 ## Recent Changes
+**2025-10-30**: 
+- **Pickup Scheduler Feature Complete**:
+  - Added pickup scheduling to lot creation form (requestedDate, timeWindow, urgentPickup flag)
+  - Uses existing pickupSlot jsonb field for storage
+  - Date validation prevents past dates
+  - Time windows: MORNING (6-10 AM), AFTERNOON (11-3 PM), EVENING (4-8 PM), FLEXIBLE
+  - Urgent flag for <24hr pickup requests
+  - Full data-testid coverage for E2E testing
+- **Grade Simulator & Price Estimator Complete**:
+  - New `/grade-simulator` page accessible only to VENDOR role
+  - Spec-compliant grading algorithm (Section 3.1):
+    - Grade A: Cu <0.06%, Sn <0.02%, combined <0.25%, density >85 lb/ft³, zero contaminants
+    - Grade B: Cu <0.15%, Sn <0.05%, combined <0.50%, density 70-85 lb/ft³
+    - Grade C: Cu <0.30%, Sn <0.08%, combined <0.60%, density 60-70 lb/ft³
+    - Rejected: Fails Grade C thresholds
+  - Price calculation: Base ₹15,000/tonne with grade adjustments (+15% A, +5% B, -10% C, -30% Rejected)
+  - Interactive UI with chemistry inputs (Cu, Sn, Ni, Cr, Mo), density, weight, contaminants
+  - Real-time feedback with grade preview, reasons, recommendations, price breakdown
+  - Added to vendor sidebar with Calculator icon
+- **Rework/Upgrade Path Schema Foundation**:
+  - Added `reworkHistory` jsonb field to lots table
+  - Tracks processing actions (SHEAR, BALE, SHRED) and grade changes
+  - Structure: {timestamp, previousGrade, processingAction, newGrade, operatorId}
+  - Foundation ready for QA UI implementation
+- **Bug Fixes**:
+  - Fixed photo upload regression in create-lot.tsx (Response.json() handling)
+  - Fixed TypeScript errors in quality-testing.tsx (removed non-existent QualityTest type)
+  - Corrected display logic for recently tested lots
+
 **2025-10-29**: 
 - **Route Optimization Feature Complete**: 
   - Nearest-neighbor algorithm with Haversine distance calculation
