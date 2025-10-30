@@ -68,6 +68,8 @@ The platform follows Material Design 3 principles with an industrial color schem
   - New navigation section "Market Info" in sidebar for all user roles
   - All endpoints protected with authentication middleware
   - Unit-aware price display (₹/kg or ₹/ton based on data)
+  - Bug fix: Enhanced upsertUser to handle existing email conflicts (now checks by email first, updates if exists, inserts if new)
+  - End-to-end tested with Playwright: All filters, navigation, and data display verified
 - **All 7 Advanced Features Complete**:
   1. ✅ Pickup Scheduler - Integrated into lot creation with date/time windows and urgent flag
   2. ✅ Grade Simulator - Real-time chemistry preview with pricing estimates before submission
