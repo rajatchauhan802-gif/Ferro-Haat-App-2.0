@@ -1208,6 +1208,82 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ==================== Market Price Tracking ====================
+
+  app.get("/api/prices", isAuthenticated, async (req, res) => {
+    try {
+      const { category } = req.query;
+      const prices = await storage.getMetalPrices(category as string | undefined);
+      res.json(prices);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch metal prices" });
+    }
+  });
+
+  app.get("/api/prices/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const price = await storage.getMetalPriceById(id);
+      
+      if (!price) {
+        return res.status(404).json({ error: "Price not found" });
+      }
+
+      res.json(price);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch price" });
+    }
+  });
+
+  // ==================== Scrap Yards ====================
+
+  app.get("/api/scrap-yards", isAuthenticated, async (req, res) => {
+    try {
+      const { region, type } = req.query;
+      const yards = await storage.getScrapYards(
+        region as string | undefined,
+        type as string | undefined
+      );
+      res.json(yards);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch scrap yards" });
+    }
+  });
+
+  app.get("/api/scrap-yards/nearby", isAuthenticated, async (req, res) => {
+    try {
+      const { lat, lng, maxDistance } = req.query;
+      
+      if (!lat || !lng) {
+        return res.status(400).json({ error: "Latitude and longitude are required" });
+      }
+
+      const latitude = parseFloat(lat as string);
+      const longitude = parseFloat(lng as string);
+      const maxDistanceKm = maxDistance ? parseFloat(maxDistance as string) : 100;
+
+      const yards = await storage.getNearbyScrapYards(latitude, longitude, maxDistanceKm);
+      res.json(yards);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch nearby scrap yards" });
+    }
+  });
+
+  app.get("/api/scrap-yards/:id", isAuthenticated, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const yard = await storage.getScrapYardById(id);
+      
+      if (!yard) {
+        return res.status(404).json({ error: "Scrap yard not found" });
+      }
+
+      res.json(yard);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch scrap yard" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

@@ -11,6 +11,8 @@ import {
   Boxes,
   Receipt,
   Calculator,
+  TrendingUp,
+  MapPin,
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import {
@@ -94,6 +96,30 @@ export function AppSidebar() {
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel>Market Info</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === "/live-prices"} data-testid="nav-live-prices">
+                  <Link href="/live-prices">
+                    <TrendingUp className="w-4 h-4" />
+                    <span>Live Prices</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === "/scrap-yards"} data-testid="nav-scrap-yards">
+                  <Link href="/scrap-yards">
+                    <MapPin className="w-4 h-4" />
+                    <span>Scrap Yards</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

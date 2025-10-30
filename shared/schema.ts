@@ -431,3 +431,54 @@ export const insertIncidentSchema = createInsertSchema(incidents).omit({
   id: true,
   reportedAt: true,
 });
+
+// ==================== Market Price Tracking ====================
+
+export const metalPrices = pgTable("metal_prices", {
+  id: serial("id").primaryKey(),
+  metalType: varchar("metal_type", { length: 100 }).notNull(), // HMS I, HMS II, Copper Wire, Brass Scrap, etc.
+  category: varchar("category", { length: 50 }).notNull(), // FERROUS, NON_FERROUS, STAINLESS, ELECTRONICS
+  pricePerKg: decimal("price_per_kg", { precision: 10, scale: 2 }).notNull(),
+  pricePerTon: decimal("price_per_ton", { precision: 12, scale: 2 }).notNull(),
+  unit: varchar("unit", { length: 10 }).notNull().default("kg"), // kg, ton
+  changePercent: decimal("change_percent", { precision: 5, scale: 2 }).default("0"),
+  region: varchar("region", { length: 50 }).default("Punjab-Haryana"), // Punjab-Haryana, Delhi NCR, National
+  priceHistory: jsonb("price_history"), // Array of { date, price, source }
+  lastUpdated: timestamp("last_updated").defaultNow().notNull(),
+  source: varchar("source", { length: 100 }), // Market source (ARGUS, Local Market, etc.)
+  description: text("description"),
+  iconName: varchar("icon_name", { length: 50 }), // Icon identifier for frontend
+});
+
+export type MetalPrice = typeof metalPrices.$inferSelect;
+export type InsertMetalPrice = typeof metalPrices.$inferInsert;
+export const insertMetalPriceSchema = createInsertSchema(metalPrices).omit({
+  id: true,
+  lastUpdated: true,
+});
+
+// ==================== Scrap Yards / Regional Hubs ====================
+
+export const scrapYards = pgTable("scrap_yards", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  type: varchar("type", { length: 30 }).notNull(), // MAIN_HUB, REGIONAL_HUB, SCRAP_YARD, COLLECTION_CENTER
+  region: varchar("region", { length: 100 }).notNull(), // Ludhiana, Chandigarh-Tricity, Delhi NCR, etc.
+  address: jsonb("address").notNull(), // { line1, line2, city, state, pincode }
+  coordinates: jsonb("coordinates").notNull(), // { lat, lng }
+  distanceFromMainHub: decimal("distance_from_main_hub", { precision: 8, scale: 2 }), // in kilometers
+  contactInfo: jsonb("contact_info"), // { phone, email, managerName }
+  operatingHours: varchar("operating_hours", { length: 100 }),
+  facilities: jsonb("facilities"), // Array of facility types (weighbridge, testing_lab, etc.)
+  capacity: integer("capacity"), // Monthly capacity in tons
+  status: varchar("status", { length: 20 }).default("ACTIVE"), // ACTIVE, INACTIVE, UNDER_MAINTENANCE
+  verifiedAt: timestamp("verified_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export type ScrapYard = typeof scrapYards.$inferSelect;
+export type InsertScrapYard = typeof scrapYards.$inferInsert;
+export const insertScrapYardSchema = createInsertSchema(scrapYards).omit({
+  id: true,
+  createdAt: true,
+});

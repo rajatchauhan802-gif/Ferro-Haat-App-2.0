@@ -35,6 +35,8 @@ The platform follows Material Design 3 principles with an industrial color schem
 7.  **Invoice & Payment**: Automated invoice generation, escrow milestone tracking, and payment status tracking.
 8.  **Analytics Dashboard**: Monthly volume, grade distribution, supplier performance, logistics cost analysis, and source type distribution.
 9.  **Incident Management**: Tracking of quality issues, safety incidents, compliance violations with severity classification and resolution tracking.
+10. **Live Price Tracking**: Real-time scrap metal prices across 21 types (HMS I/II, Cast Iron, Copper, Brass, Aluminum, Stainless Steel, E-Waste) with category filtering, regional rates (Punjab-Haryana, Delhi NCR, National), percentage change indicators, and market source attribution.
+11. **Scrap Yards Network**: Hub and spoke network with 15 locations including main hub (Ludhiana), 4 regional hubs, 5 scrap yards, 6 collection centers across 6 regional clusters with distance calculations, facility information, operating hours, capacity metrics, and contact details.
 
 ### System Design Choices
 -   **Role-Based Access Control**: Implemented at both frontend (navigation, page access) and backend (API endpoints).
@@ -44,6 +46,28 @@ The platform follows Material Design 3 principles with an industrial color schem
 
 ## Recent Changes
 **2025-10-30** (Latest):
+- **Live Price Tracking & Scrap Yards Features Complete**:
+  - **Live Price Tracking** - Inspired by iscrapapp.com with comprehensive market data:
+    - 21 metal types across 4 categories (Ferrous, Non-Ferrous, Stainless, Electronics)
+    - Real-time prices based on October 2025 Indian market rates (ScrapC, ScrapZo, NMO India)
+    - Category filtering (All/Ferrous/Non-Ferrous/Stainless/Electronics)
+    - Price change indicators with percentage trends
+    - Regional pricing for Punjab-Haryana, Delhi NCR, National markets
+    - API endpoints: GET /api/prices, GET /api/prices/:id
+    - Accessible to all authenticated users
+  - **Scrap Yards Nearby** - Hub & Spoke network visualization:
+    - 15 locations across Punjab-Haryana belt with accurate coordinates
+    - Main hub in Ludhiana (0 km baseline)
+    - Regional hubs in Chandigarh-Tricity, Panipat-Sonipat, Mayapuri (Delhi NCR), Ghaziabad
+    - Scrap yards and collection centers across 6 regional clusters
+    - Distance calculations from main hub using Haversine formula
+    - Facility details (weighbridge, testing lab, storage, processing, security)
+    - Operating hours, capacity, contact information
+    - API endpoints: GET /api/scrap-yards, GET /api/scrap-yards/nearby, GET /api/scrap-yards/:id
+    - Regional filtering: Ludhiana, Tricity, Ropar-Jalandhar, Panipat-Sonipat, Ambala-Yamunanagar, Delhi NCR
+  - New navigation section "Market Info" in sidebar for all user roles
+  - All endpoints protected with authentication middleware
+  - Unit-aware price display (₹/kg or ₹/ton based on data)
 - **All 7 Advanced Features Complete**:
   1. ✅ Pickup Scheduler - Integrated into lot creation with date/time windows and urgent flag
   2. ✅ Grade Simulator - Real-time chemistry preview with pricing estimates before submission
@@ -53,7 +77,6 @@ The platform follows Material Design 3 principles with an industrial color schem
   6. ✅ Training & SOP Tracking - 11 modules with prerequisites, expiry, and compliance dashboard
   7. ✅ Claims & Disputes - Leverages existing incident management (PAYMENT_DISPUTE type)
 - All features architect-reviewed and approved
-- Training endpoint error handling: Returns 404 for missing vendors (not 500)
 - Application running successfully on port 5000 with all API endpoints operational
 
 **2025-10-30** (Continued):

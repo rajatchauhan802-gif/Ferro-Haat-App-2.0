@@ -13,6 +13,8 @@ import {
   inventoryBins,
   dispatches,
   incidents,
+  metalPrices,
+  scrapYards,
   type User,
   type UpsertUser,
   type Vendor,
@@ -37,6 +39,10 @@ import {
   type InsertDispatch,
   type Incident,
   type InsertIncident,
+  type MetalPrice,
+  type InsertMetalPrice,
+  type ScrapYard,
+  type InsertScrapYard,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -135,6 +141,18 @@ export interface IStorage {
     activeRoutes: number;
     gradeAPercent: number;
   }>;
+
+  // Metal Prices
+  getMetalPrices(category?: string): Promise<MetalPrice[]>;
+  getMetalPriceById(id: number): Promise<MetalPrice | undefined>;
+  createMetalPrice(price: InsertMetalPrice): Promise<MetalPrice>;
+  updateMetalPrice(id: number, price: Partial<InsertMetalPrice>): Promise<MetalPrice | undefined>;
+
+  // Scrap Yards
+  getScrapYards(region?: string, type?: string): Promise<ScrapYard[]>;
+  getScrapYardById(id: number): Promise<ScrapYard | undefined>;
+  getNearbyScrapYards(lat: number, lng: number, maxDistance: number): Promise<ScrapYard[]>;
+  createScrapYard(yard: InsertScrapYard): Promise<ScrapYard>;
 }
 
 export class DbStorage implements IStorage {
@@ -614,6 +632,105 @@ export class DbStorage implements IStorage {
       activeRoutes,
       gradeAPercent,
     };
+  }
+
+  // ==================== Metal Prices ====================
+  async getMetalPrices(category?: string): Promise<MetalPrice[]> {
+    let query = db.select().from(metalPrices).orderBy(desc(metalPrices.lastUpdated));
+    
+    if (category) {
+      query = query.where(eq(metalPrices.category, category)) as any;
+    }
+    
+    return await query;
+  }
+
+  async getMetalPriceById(id: number): Promise<MetalPrice | undefined> {
+    const result = await db.select().from(metalPrices).where(eq(metalPrices.id, id));
+    return result[0];
+  }
+
+  async createMetalPrice(price: InsertMetalPrice): Promise<MetalPrice> {
+    const result = await db.insert(metalPrices).values(price).returning();
+    return result[0]!;
+  }
+
+  async updateMetalPrice(id: number, price: Partial<InsertMetalPrice>): Promise<MetalPrice | undefined> {
+    const result = await db
+      .update(metalPrices)
+      .set({ ...price, lastUpdated: new Date() })
+      .where(eq(metalPrices.id, id))
+      .returning();
+    return result[0];
+  }
+
+  // ==================== Scrap Yards ====================
+  async getScrapYards(region?: string, type?: string): Promise<ScrapYard[]> {
+    let conditions = [];
+    
+    if (region) {
+      conditions.push(eq(scrapYards.region, region));
+    }
+    if (type) {
+      conditions.push(eq(scrapYards.type, type));
+    }
+    
+    let query = db.select().from(scrapYards).orderBy(scrapYards.name);
+    
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions)) as any;
+    }
+    
+    return await query;
+  }
+
+  async getScrapYardById(id: number): Promise<ScrapYard | undefined> {
+    const result = await db.select().from(scrapYards).where(eq(scrapYards.id, id));
+    return result[0];
+  }
+
+  async getNearbyScrapYards(lat: number, lng: number, maxDistance: number): Promise<ScrapYard[]> {
+    // Using Haversine formula to calculate distance
+    // This is a simple implementation - for production, consider using PostGIS
+    const allYards = await db.select().from(scrapYards);
+    
+    const yardsWithDistance = allYards.map((yard) => {
+      const coords = yard.coordinates as { lat: number; lng: number };
+      const distance = this.calculateDistance(lat, lng, coords.lat, coords.lng);
+      return {
+        ...yard,
+        calculatedDistance: distance,
+      };
+    });
+
+    // Filter by max distance and sort by distance
+    return yardsWithDistance
+      .filter((yard) => yard.calculatedDistance <= maxDistance)
+      .sort((a, b) => a.calculatedDistance - b.calculatedDistance);
+  }
+
+  async createScrapYard(yard: InsertScrapYard): Promise<ScrapYard> {
+    const result = await db.insert(scrapYards).values(yard).returning();
+    return result[0]!;
+  }
+
+  // Helper method for Haversine distance calculation
+  private calculateDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+    const R = 6371; // Radius of the Earth in kilometers
+    const dLat = this.toRadians(lat2 - lat1);
+    const dLon = this.toRadians(lon2 - lon1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(this.toRadians(lat1)) *
+        Math.cos(this.toRadians(lat2)) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+  }
+
+  private toRadians(degrees: number): number {
+    return degrees * (Math.PI / 180);
   }
 }
 

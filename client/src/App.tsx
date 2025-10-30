@@ -28,6 +28,8 @@ import Routes from "@/pages/routes";
 import Analytics from "@/pages/analytics";
 import Incidents from "@/pages/incidents";
 import Settings from "@/pages/settings";
+import LivePrices from "@/pages/live-prices";
+import ScrapYards from "@/pages/scrap-yards";
 import type { ReactNode } from "react";
 
 function RoleGuard({ children, allowedRoles }: { children: ReactNode; allowedRoles: string[] }) {
@@ -81,6 +83,10 @@ function Router() {
           <Route path="/lots/:id" component={LotDetails} />
           <Route path="/contracts" component={Contracts} />
           <Route path="/invoices" component={Invoices} />
+          
+          {/* Market information routes - accessible to all authenticated users */}
+          <Route path="/live-prices" component={LivePrices} />
+          <Route path="/scrap-yards" component={ScrapYards} />
 
           {/* Hub operator routes */}
           <Route path="/hub">
