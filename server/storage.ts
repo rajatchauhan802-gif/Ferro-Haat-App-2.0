@@ -168,22 +168,29 @@ export class DbStorage implements IStorage {
   }
 
   async upsertUser(user: UpsertUser): Promise<User> {
-    const result = await db
-      .insert(users)
-      .values(user)
-      .onConflictDoUpdate({
-        target: users.id,
-        set: {
-          email: user.email,
+    const existingUser = await this.getUserByEmail(user.email!);
+    
+    if (existingUser) {
+      const result = await db
+        .update(users)
+        .set({
+          id: user.id,
           firstName: user.firstName,
           lastName: user.lastName,
           profileImageUrl: user.profileImageUrl,
-          role: user.role,
+          role: user.role ?? existingUser.role,
           updatedAt: new Date(),
-        },
-      })
-      .returning();
-    return result[0]!;
+        })
+        .where(eq(users.email, user.email!))
+        .returning();
+      return result[0]!;
+    } else {
+      const result = await db
+        .insert(users)
+        .values(user)
+        .returning();
+      return result[0]!;
+    }
   }
 
   // ==================== Vendors ====================
