@@ -1,0 +1,273 @@
+# Proto‑App: FerroHaat 2.0 – End‑to‑End Scrap Supply Platform for Tata Steel EAF (Exhaustive Spec)
+
+> Purpose: Design a production‑ready, scalable app suite that closes the 40–45 KT/month gap, formalizes suppliers, enforces the **Grading Mechanism (A/B/C)**, and runs the **Hybrid 4PL + Hub‑and‑Spoke logistics** to reliably deliver **75 KT/month** of EAF‑ready scrap within a 300–400 km radius of Ludhiana.
+
+---
+
+## 0) High‑Level Outcomes (mapped to **Problems**, **Solutions**, **logistics**, **Steel Market**, **Grading Mechanism**)
+
+* **Volume**: Grow secured supply from ~35 KT/m to **75 KT/m** via LTAs, CDCs, ELV/C&D pipelines, and vendor tiering.
+* **Quality**: Enforce **Grade A/B/C** thresholds with LIBS/XRF, AI vision, radiation checks; digital Certificates of Quality (CoQ).
+* **Cost**: Cut **LCPT** toward <9% initially and <7% long‑term through route optimization, hub processing, and density standards.
+* **Compliance**: GST/TDS e‑invoicing, safety SOPs, radiation gates, sealed-container exclusion, audit trails.
+* **Traceability/ESG**: Chain of custody for CCTS monetization; provenance tagging (QR/RFID); vendor scorecards.
+
+---
+
+## 1) User Roles & Personas
+
+1. **Small Supplier (Kabadi/Dealer/Recycler)** – Wants quick prices, assured offtake, fast payments, training.
+2. **RVSF/ELV Partner** – Structured contract execution, bulk pickups, premium pricing for clean feed.
+3. **C&D Contractor** – Jobwise scrap dispatch, on‑site pre‑processing incentives.
+4. **Industrial Prompt Supplier** – Fabricators, OEMs; wants indexed pricing & scheduled pickups.
+5. **Hub Operator (SAH)** – Gate, weighbridge, QA lab (LIBS/XRF), AI vision, baler/shear management.
+6. **Logistics Dispatcher (4PL Control Tower)** – Route planning, fleet assignment, backhauls, SLAs.
+7. **Quality Engineer** – Grading, CoQ issuance, non‑conformance and rework loops.
+8. **Compliance Officer** – GST/TDS docs, safety & radiation audits, sealed-container incidents.
+9. **Finance/AP** – Escrow releases, incentives, penalties, indexation reconciliation.
+10. **Procurement Manager** – LTAs, CDCs, pricing bands, supplier tiering.
+11. **EAF Planner (Ludhiana)** – Charge mix planning, inventory, blend rules, tap‑to‑tap KPIs.
+12. **ESG/Carbon Team** – CCTS data export, GRS/GSCC alignment, audit packs.
+
+---
+
+## 2) Product Surface & Modules
+
+### 2.1 Supplier App (Android/iOS + Web Lite)
+
+* **Onboarding/KYC**: Mobile OTP → PAN, GSTIN, bank, geo‑address, safety training attestation.
+* **Contract Center**: View/accept **LTAs/CDCs**, CDC delivery calendar, penalties/bonuses.
+* **Live Prices**: Indexed base (Argus/Platts proxy) + **grade premium/discount**; radius‑based freight adders.
+* **Create Lot**: Source type (ELV/C&D/Prompt/LMS/HMS), photos/video, estimated weight, pre‑processing ticklist.
+* **Pickup Scheduler**: Timeslot booking, urgent pickup flag, backhaul match; SLA countdown.
+* **Quality Preview**: Self‑check wizard; **Grade Simulator** hints to move C→B→A.
+* **Payments & Escrow**: Milestones (Gate‑in → QA → CoQ → e‑invoice → release); disputes.
+* **Training & SOPs**: Micromodules on depollution, segregation, sealed‑container prohibition, radiation safety.
+
+### 2.2 Hub (SAH) Ops App (Tablet/Workstation)
+
+* **Gate‑in**: QR/ANPR scan, radiation portal auto‑log, photos, seal checks.
+* **Weighbridge**: Tare/Gross/Net auto‑capture, tamper flags.
+* **QA Lab**: Job queue → **LIBS/XRF** tests (Cu/Sn/Ni/Cr/Mo), AI vision for coatings/contaminants, moisture & density tests.
+* **Grading Engine**: Apply **A/B/C** with numeric thresholds; auto‑generate **CoQ** with batch ID.
+* **Rework/Sorting**: Route Grade C to shear, baler, shredder; re‑test & upgrade path.
+* **Inventory & Blending**: Bin map, min‑max, FIFO/FEFO; EAF blend targets (Cu/Sn ceilings).
+* **Safety & Non‑Conformance**: Incident capture (sealed container, radiation hit, oil spill); block/hold workflows.
+
+### 2.3 Control Tower (4PL) Web Console
+
+* **Network View**: Hubs, suppliers, trucks with ETAs, heatmap of pickups, backlog, SLA risks.
+* **Route Optimization**: VRP engine (multi‑pickup, time windows, weight/volume constraints); backhaul pairing.
+* **Fleet & Carrier Mgmt**: 3PL contracts, performance KPIs, detention & demurrage analytics.
+* **Volume Ramp Dashboard**: Daily/weekly KT, secured vs at‑risk vs spot; forecast to **75 KT/m**.
+
+### 2.4 Procurement & Contracts
+
+* **LTA/CDC Builder**: Index link, **grade bands**, quantity ladder, penalties/bonuses, quality clauses.
+* **Auction/Spot** (fallback): For shortage periods; strict QA entry conditions.
+* **Vendor Tiering**: Bronze/Silver/Gold/Platinum based on Grade A% and on‑time delivery.
+
+### 2.5 Pricing & Finance
+
+* **Indexation Service**: Daily base price updates; radius freight matrix; grade adjustments.
+* **Escrow & Payouts**: Automated release after CoQ + e‑invoice; **faster pay for Grade A**.
+* **Claims & Disputes**: Evidence locker, adjudication SLAs, auto‑rules.
+
+### 2.6 Compliance & ESG
+
+* **GST/TDS/e‑Invoicing**: Generate & store documents; vendor compliance status.
+* **Radiation & Safety**: Inspection logs, device health, audit calendar.
+* **CCTS/GRS/GSCC Packs**: Chain of custody exports; emission factors; carbon credit ledger.
+
+### 2.7 Analytics & KPIs
+
+* **Quality**: Grade A/B/C mix, Cu/Sn histograms, rejection and rework rates.
+* **Cost**: **LCPT** breakdown (linehaul, handling, processing), trend to targets.
+* **Reliability**: Supplier reliability score, pickup SLA, hub cycle time, tap‑to‑tap impact.
+* **Sourcing Mix**: ELV vs Prompt vs C&D; regional heatmaps.
+
+---
+
+## 3) Grading Mechanism (Executable in App)
+
+### 3.1 Policy (from **Grading Mechanism**)
+
+* **Grade A**: Cu < **0.06%**, Sn < **0.02%**, combined residuals (Cu+Sn+Ni+Cr+Mo) < **0.25%**; bulk density **>85 lb/ft³**; **zero** non‑metal contaminants/coatings; pass radiation; compliant size envelope.
+* **Grade B**: Cu < 0.15%, Sn < 0.05%, combined residuals < 0.50%; density 70–85 lb/ft³; minimal coatings; pass radiation.
+* **Grade C**: Cu < 0.30%, Sn < 0.08%, combined residuals < **0.60%**; density 60–70 lb/ft³; light rust/trace dirt ok; any nonconformities routed to processing.
+
+### 3.2 App Enforcement
+
+* **Test Plans**: Sampling plan by lot weight; LIBS primary + XRF redundancy; AI vision for coatings/contaminants.
+* **Auto‑Grader**: Rules engine maps test data → grade; edge cases to QA review.
+* **CoQ**: Immutable CoQ with sensor hashes; QR/RFID tag affixed; chain‑of‑custody on ledger.
+* **Upgrade Path**: Post‑processing wizard (shear/bale/shred) + retest to reach higher grade.
+
+---
+
+## 4) End‑to‑End Flows (Step‑by‑Step)
+
+### 4.1 Supplier → Pickup
+
+1. Supplier posts **Lot** with photos, source, pre‑processing flags; auto‑price shows (base+grade est. + freight).
+2. CDC/LTA quantity is reserved; timeslot picked.
+3. Control Tower batches multi‑pickup route; sends driver/app instructions; supplier receives ETA.
+
+### 4.2 Gate‑in → QA → Grading
+
+1. Truck arrives; ANPR logs; **radiation portal** checks; sealed‑container checklist.
+2. Weighbridge gross; unload to inspection bay.
+3. **LIBS/XRF** sampling; AI vision pass; moisture & density.
+4. **Auto‑Grader** assigns **A/B/C**; exceptions to QA; non‑conformities trigger rework.
+5. CoQ + e‑invoice generated; escrow releases per rules; pallet/bin labeled with QR.
+
+### 4.3 Processing & Upgrade (if C)
+
+1. C‑grade routed to shear/baler/shredder; contaminants removed.
+2. Retest; if upgraded, price uplift applied; if not, discount persists.
+
+### 4.4 Inventory → EAF Blend → Dispatch
+
+1. Inventory bins by grade & chemistry; **blend planner** respects Cu/Sn ceilings.
+2. Dispatch to Ludhiana with batch QR; EAF scans to import CoQ; charge mix logged.
+
+### 4.5 Compliance & Carbon
+
+1. All steps logged to chain‑of‑custody; ESG pack continuously available.
+2. CCTS ledger updated per tonne with verified recycled content and transport data.
+
+---
+
+## 5) Data Model (Key Entities)
+
+* **Vendor**(id, kyc, tier, training_status, reliability_score, grade_A_percent)
+* **Contract**(id, type=LTA/CDC, vendor_id, index_link, quantity, grade_bands, penalties, bonuses)
+* **Lot**(id, vendor_id, photos, source_type, est_weight, hub_id, pickup_slot, status)
+* **TestResult**(id, lot_id, method=LIBS/XRF, Cu, Sn, Ni, Cr, Mo, density, moisture, coatings_flag, radiation_flag, sample_plan)
+* **Grade**(lot_id, grade=A/B/C, rule_version, grader_id, ts)
+* **CoQ**(id, lot_id, hash, qr_tag, doc_uri)
+* **Route**(id, stops[], vehicle_id, carrier_id, km, fuel_est, carbon_est)
+* **InventoryBin**(id, hub_id, grade, chemistry_profile, qty)
+* **Dispatch**(id, bins[], truck, to=EAF, eta, documents)
+* **Invoice**(id, lot_id, amount, index_base, grade_adj, freight, gst/tds, escrow_status)
+* **Incident**(id, type, severity, lot_id, evidence, resolution)
+* **CarbonEntry**(id, lot_id/dispatch_id, scope, factor, credits_generated)
+
+---
+
+## 6) Integration Layer & Hardware
+
+* **Weighbridge/ANPR/Radiation Gates**: OPC/REST adapters; auto‑ingest.
+* **LIBS/XRF**: Vendor SDKs; signed payloads; device status telemetry.
+* **AI Vision**: Edge camera + model server; outputs labels (galvanized/paint/oil/plastic present/absent).
+* **Maps/Routes**: Routing engine (VRP) with traffic & time windows; offline fallback.
+* **Identity & Docs**: Aadhaar e‑KYC (where applicable), GST e‑invoice, TDS certificates.
+* **Ledger/Traceability**: Pluggable module (blockchain optional); audit hashing.
+
+---
+
+## 7) Algorithms & Engines
+
+* **Auto‑Grader**: Rule‑based (configurable thresholds); later ML assist using CoQ vs melt outcomes.
+* **Price Engine**: Index fetch → locality/freight → grade adj → volume ladders → net payable.
+* **VRP Optimizer**: Capacitated VRP with pickup/delivery, backhauls, time windows, service times.
+* **Reliability Score**: Weighted (on‑time %, Grade A %, dispute rate, safety incidents).
+* **Blend Optimizer**: Linear constraints to keep Cu/Sn under caps while minimizing cost.
+
+---
+
+## 8) Security, Privacy, and Trust
+
+* **Role‑based Access**: Least privilege; maker‑checker for grading overrides & payouts.
+* **Data Integrity**: Signed device events; immutable hashes on CoQs and invoices.
+* **PII Protection**: Encrypt KYC/bank; tokenized storage.
+* **Auditability**: Complete event trail; exportable for regulators and certifiers.
+
+---
+
+## 9) KPIs & Dashboards (by Role)
+
+* **CEO/COO**: Volume vs 75KT target; LCPT trend; Grade A ratio; CPTD vs import.
+* **Procurement**: Secured volume by contract; supplier tier migration; price leakage.
+* **Quality**: Cu/Sn distributions; CoQ pass rate; rework cycles; radiation incidents.
+* **Logistics**: km/tonne; empty‑run %; pickup SLA; detention cost.
+* **Finance**: DPO/DPO by tier; dispute resolution time; index vs realized variance.
+* **ESG**: Tonnes recycled; emissions saved; CCTS credits eligible.
+
+---
+
+## 10) Incentives & Commercial Policy (in‑app)
+
+* **Premiums**: **+5–15%** for sustained **Grade A**; faster payout (T+1) vs standard (T+7).
+* **Penalties**: Mis‑tagging, concealed contamination, safety breaches.
+* **Tier Upgrades**: Bronze→Silver→Gold based on **Grade A%** and OTIF; reduced QC frequency.
+* **Processing Grants**: CMRS links & micro‑credit for shears/balers at vendor yards (embedded finance partners).
+
+---
+
+## 11) SOPs & Training (embedded)
+
+* **Depollution** (ELV): Battery/fluids/airbags/tyres removal.
+* **Sealed Container Protocol**: Reject/isolate/escalate; mandatory incident form.
+* **Radiation Hit SOP**: Quarantine, authority notify, evidence chain.
+* **LIBS/XRF Sampling**: Statistically valid sample counts by lot weight.
+* **AI Vision Calibration**: Golden dataset, periodic re‑labeling.
+
+---
+
+## 12) Rollout Plan (Phased)
+
+* **MVP (0–3 months)**: Onboarding, lots, pickup scheduling, basic QA + XRF, A/B/C grading, CoQ, e‑invoicing, simple routing.
+* **Phase 2 (3–8 months)**: LIBS deployment, AI vision, VRP optimizer, blend optimizer, vendor tiering, escrow automation; hit **75 KT/m**.
+* **Phase 3 (>8 months)**: Advanced analytics (melt outcome ↔ grade ML), blockchain provenance at scale, open marketplace mode.
+
+---
+
+## 13) Risks & Mitigations
+
+* **Hardware Downtime** → Redundant devices, hot‑swap spares, manual SOP fallback with stricter sampling.
+* **Data Tampering** → Signed telemetry, cross‑device consensus, random audits.
+* **Supplier Pushback** → Premiums + faster payments, training, micro‑financing for pre‑processing.
+* **Route Variability** → Dynamic re‑optimization, geofencing, proof‑of‑pickup photos.
+* **Capacity Bottlenecks** → Queue mgmt at hubs, surge shifts, temporary pop‑up yards near hotspots.
+
+---
+
+## 14) Sample Screens (Wireframe Descriptions)
+
+* **Supplier Home**: Today’s price card, CDC calendar, “Create Lot”, payout tracker.
+* **Lot Creation**: Camera, source dropdown, checklists, ETA planner, price estimate widget.
+* **Hub QA**: Test queue, device status, live camera stream, one‑tap grade issue & CoQ PDF.
+* **Control Tower**: Map with live trucks, late pickups, capacity bar by hub, cost/ton dials.
+* **EAF Planner**: Inventory by grade/chemistry, blend calculator, dispatch ETA.
+
+---
+
+## 15) Acceptance Criteria (extract)
+
+* **AC‑Q1**: System must reject any lot with radiation/ sealed container flags.
+* **AC‑Q2**: CoQ generated within **30 minutes** of gate‑in for Grade A/B lots.
+* **AC‑L1**: Pickup routing reduces empty‑run km by **≥15%** vs baseline.
+* **AC‑S1**: Achieve **≥60% Grade A** mix by Month 6; **≥75 KT/m** by Month 8.
+* **AC‑F1**: Escrow payout for Grade A within **T+1** banking day after CoQ.
+
+---
+
+## 16) Governance & Change Control
+
+* **Rule Versioning**: Grading thresholds and sampling plans versioned; CoQ displays rule version.
+* **CAB**: Change Advisory Board (Procurement, QA, EAF, Compliance) reviews monthly changes.
+* **Audit Windows**: Quarterly deep audits of Grade A vendors and device calibration.
+
+---
+
+## 17) Future Extensions
+
+* **Computer‑vision assisted auto‑sorting** at hubs.
+* **Rail multimodal** for dense corridors.
+* **Open buyer marketplace** (white‑label) for non‑EAF surplus grades.
+* **Predictive inflow** using seasonality & policy triggers (e.g., VSP campaigns).
+
+---
+
+**This spec is ready for UX wireframing, sprint planning, and vendor/RFP orchestration for device and routing partners.**

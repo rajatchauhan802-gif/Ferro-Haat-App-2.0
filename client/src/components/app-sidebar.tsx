@@ -10,6 +10,7 @@ import {
   Settings,
   Boxes,
   Receipt,
+  Calculator,
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import {
@@ -31,6 +32,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 const vendorMenuItems = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
   { title: "My Lots", url: "/lots", icon: Package },
+  { title: "Grade Simulator", url: "/grade-simulator", icon: Calculator },
   { title: "Contracts", url: "/contracts", icon: FileText },
   { title: "Invoices", url: "/invoices", icon: Receipt },
 ];

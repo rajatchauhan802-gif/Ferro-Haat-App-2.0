@@ -143,6 +143,7 @@ export const lots = pgTable("lots", {
   status: varchar("status", { length: 30 }).notNull().default("CREATED"), // CREATED, SCHEDULED, IN_TRANSIT, GATE_IN, QA_IN_PROGRESS, GRADED, PROCESSED, DISPATCHED
   routeId: integer("route_id"),
   priceEstimate: jsonb("price_estimate"), // { baseRate, gradeBonus, freightCharge, netRate, totalEstimate }
+  reworkHistory: jsonb("rework_history"), // Array of { timestamp, previousGrade, processingAction: 'SHEAR'|'BALE'|'SHRED', newGrade, operatorId }
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

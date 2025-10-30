@@ -3,14 +3,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ClipboardCheck, FlaskConical } from "lucide-react";
-import type { Lot, QualityTest } from "@shared/schema";
+import type { Lot } from "@shared/schema";
 
 export default function QualityTesting() {
   const { data: pendingLots = [], isLoading: lotsLoading } = useQuery<Lot[]>({
     queryKey: ["/api/qa/pending"],
   });
 
-  const { data: recentTests = [], isLoading: testsLoading } = useQuery<QualityTest[]>({
+  const { data: recentTests = [], isLoading: testsLoading } = useQuery<Lot[]>({
     queryKey: ["/api/qa/tests"],
   });
 
@@ -98,39 +98,25 @@ export default function QualityTesting() {
               </div>
             ) : (
               <div className="space-y-3">
-                {recentTests.map((test) => (
+                {recentTests.map((lot) => (
                   <div
-                    key={test.id}
+                    key={lot.id}
                     className="flex items-center justify-between p-4 border border-border rounded-lg"
-                    data-testid={`test-card-${test.id}`}
+                    data-testid={`test-card-${lot.id}`}
                   >
                     <div className="flex-1">
-                      <p className="font-mono font-medium mb-2">Test #{test.id}</p>
-                      {typeof test.chemistryAnalysis === "object" && test.chemistryAnalysis && (
-                        <div className="grid grid-cols-4 gap-2 text-xs">
-                          <div>
-                            <span className="text-muted-foreground">Cu:</span>{" "}
-                            <span className="font-mono">{test.chemistryAnalysis.cu}%</span>
-                          </div>
-                          <div>
-                            <span className="text-muted-foreground">Sn:</span>{" "}
-                            <span className="font-mono">{test.chemistryAnalysis.sn}%</span>
-                          </div>
-                          <div>
-                            <span className="text-muted-foreground">Ni:</span>{" "}
-                            <span className="font-mono">{test.chemistryAnalysis.ni}%</span>
-                          </div>
-                          <div>
-                            <span className="text-muted-foreground">Cr:</span>{" "}
-                            <span className="font-mono">{test.chemistryAnalysis.cr}%</span>
-                          </div>
-                        </div>
-                      )}
+                      <p className="font-mono font-medium mb-2" data-testid={`text-lot-id-${lot.id}`}>
+                        LOT-{lot.id.toString().padStart(6, "0")}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        {lot.sourceType} • {lot.actualWeight || lot.estimatedWeight} kg
+                      </p>
                     </div>
                     <div className="text-right">
                       <p className="text-xs text-muted-foreground mb-1">
-                        {new Date(test.timestamp).toLocaleDateString()}
+                        {lot.createdAt ? new Date(lot.createdAt).toLocaleDateString() : 'N/A'}
                       </p>
+                      <Badge variant="outline">{lot.status}</Badge>
                     </div>
                   </div>
                 ))}

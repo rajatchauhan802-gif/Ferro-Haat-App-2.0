@@ -10,6 +10,7 @@ import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
 import VendorOnboarding from "@/pages/vendor-onboarding";
 import VendorDashboard from "@/pages/vendor-dashboard";
+import GradeSimulator from "@/pages/grade-simulator";
 import Lots from "@/pages/lots";
 import LotDetails from "@/pages/lot-details";
 import CreateLot from "@/pages/create-lot";
@@ -59,6 +60,11 @@ function Router() {
           <Route path="/vendor">
             <RoleGuard allowedRoles={["VENDOR"]}>
               <VendorDashboard />
+            </RoleGuard>
+          </Route>
+          <Route path="/grade-simulator">
+            <RoleGuard allowedRoles={["VENDOR"]}>
+              <GradeSimulator />
             </RoleGuard>
           </Route>
           <Route path="/">
