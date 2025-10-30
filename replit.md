@@ -43,6 +43,19 @@ The platform follows Material Design 3 principles with an industrial color schem
 -   **Testing Strategy**: Unit tests, integration tests for APIs, and E2E tests using Playwright with `data-testid` attributes.
 
 ## Recent Changes
+**2025-10-30** (Latest):
+- **All 7 Advanced Features Complete**:
+  1. ✅ Pickup Scheduler - Integrated into lot creation with date/time windows and urgent flag
+  2. ✅ Grade Simulator - Real-time chemistry preview with pricing estimates before submission
+  3. ✅ Rework Schema - reworkHistory field ready for Grade C lot upgrade tracking
+  4. ✅ Reliability Scoring - Weighted metrics (40/30/20/10) with automatic tier assignment
+  5. ✅ Auto-Pricing Engine - Index-linked pricing with grade premiums and distance-based freight
+  6. ✅ Training & SOP Tracking - 11 modules with prerequisites, expiry, and compliance dashboard
+  7. ✅ Claims & Disputes - Leverages existing incident management (PAYMENT_DISPUTE type)
+- All features architect-reviewed and approved
+- Training endpoint error handling: Returns 404 for missing vendors (not 500)
+- Application running successfully on port 5000 with all API endpoints operational
+
 **2025-10-30** (Continued):
 - **Training & SOP Tracking Complete**:
   - 11 training modules defined across 4 categories:
