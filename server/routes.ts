@@ -6,6 +6,7 @@ import { insertLotSchema, insertVendorSchema, insertContractSchema, insertInvoic
 import { z } from "zod";
 import type { User } from "@shared/schema";
 import { optimizeRoute, geocodeAddress, type RouteStop, type VehicleConstraints } from "./routeOptimizer";
+import { calculateVendorMetrics, updateVendorReliability, recalculateAllVendorScores } from "./reliabilityScoring";
 
 // Create partial schemas for PATCH endpoints, omitting immutable fields
 const updateVendorSchema = insertVendorSchema.omit({
@@ -833,6 +834,61 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(stats);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch control stats" });
+    }
+  });
+
+  // ==================== Reliability Scoring ====================
+  
+  // Get reliability metrics for a specific vendor
+  app.get("/api/vendors/:id/reliability", async (req, res) => {
+    if (!(await requireRole(req, ["CONTROL_TOWER", "ADMIN"]))) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const vendorId = parseInt(req.params.id);
+      const metrics = await calculateVendorMetrics(vendorId);
+      res.json(metrics);
+    } catch (error) {
+      console.error("[Reliability] Error calculating vendor metrics:", error);
+      res.status(500).json({ error: "Failed to calculate vendor metrics" });
+    }
+  });
+
+  // Recalculate reliability score for a specific vendor
+  app.post("/api/vendors/:id/reliability/recalculate", async (req, res) => {
+    if (!(await requireRole(req, ["CONTROL_TOWER", "ADMIN"]))) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const vendorId = parseInt(req.params.id);
+      const metrics = await updateVendorReliability(vendorId);
+      res.json({
+        message: "Vendor reliability score updated successfully",
+        metrics,
+      });
+    } catch (error) {
+      console.error("[Reliability] Error updating vendor reliability:", error);
+      res.status(500).json({ error: "Failed to update vendor reliability" });
+    }
+  });
+
+  // Recalculate reliability scores for all vendors
+  app.post("/api/vendors/reliability/recalculate-all", async (req, res) => {
+    if (!(await requireRole(req, ["CONTROL_TOWER", "ADMIN"]))) {
+      return res.status(403).json({ error: "Insufficient permissions" });
+    }
+
+    try {
+      const updatedCount = await recalculateAllVendorScores();
+      res.json({
+        message: "All vendor reliability scores recalculated successfully",
+        vendorsUpdated: updatedCount,
+      });
+    } catch (error) {
+      console.error("[Reliability] Error recalculating all scores:", error);
+      res.status(500).json({ error: "Failed to recalculate all vendor scores" });
     }
   });
 
